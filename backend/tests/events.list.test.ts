@@ -117,6 +117,11 @@ describe('GET /api/events?includePast (admin only, DEC-058)', () => {
     expectError(await listAsUser('?includePast=true'), 403, 'FORBIDDEN');
   });
 
+  it('returns 403, not 400, for a USER who repeats includePast=true', async () => {
+    expectError(await listAsUser('?includePast=true&includePast=true'), 403, 'FORBIDDEN');
+    expectError(await listAsUser('?includePast=false&includePast=true'), 403, 'FORBIDDEN');
+  });
+
   it('returns 403, not 400, for a USER with includePast=true and an invalid pageSize', async () => {
     expectError(await listAsUser('?includePast=true&pageSize=999'), 403, 'FORBIDDEN');
   });
