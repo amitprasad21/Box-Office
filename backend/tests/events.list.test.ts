@@ -6,6 +6,7 @@ import { EVENT_KEYS, type EventPage } from './helpers/events.js';
 import { detailFields, expectError } from './helpers/expectError.js';
 import {
   authHeader,
+  createAdmin,
   createUpcomingEvent,
   createUser,
   insertDeletedEvent,
@@ -91,5 +92,49 @@ describe('GET /api/events: pagination (BR-26, DEC-024, DEC-058)', () => {
     const res = await listAsUser(`?${query}`);
     expectError(res, 400, 'VALIDATION_ERROR');
     expect(detailFields(res)).toContain(field);
+  });
+});
+
+describe('GET /api/events?includePast (admin only, DEC-058)', () => {
+  it('lets an admin see past non-deleted events but never deleted ones', async () => {
+    const upcoming = await createUpcomingEvent();
+    const past = await insertStartedEvent();
+    const pastDeleted = await insertStartedEvent({ deletedAt: await dbNow() });
+    await insertDeletedEvent();
+    const admin = await createAdmin();
+
+    const res = await request(createApp())
+      .get('/api/events?includePast=true')
+      .set(authHeader(admin));
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const ids = (res.body as EventPage).items.map((event) => event.id);
+    expect(ids).toEqual([past.id, upcoming.id]);
+    expect(ids).not.toContain(pastDeleted.id);
+  });
+
+  it('returns 403 for a USER with includePast=true', async () => {
+    expectError(await listAsUser('?includePast=true'), 403, 'FORBIDDEN');
+  });
+
+  it('returns 403, not 400, for a USER with includePast=true and an invalid pageSize', async () => {
+    expectError(await listAsUser('?includePast=true&pageSize=999'), 403, 'FORBIDDEN');
+  });
+
+  it('accepts includePast=false from a USER and lists upcoming events only', async () => {
+    const upcoming = await createUpcomingEvent();
+    await insertStartedEvent();
+    const res = await listAsUser('?includePast=false');
+    expect(res.status).toBe(200);
+    expect((res.body as EventPage).items.map((event) => event.id)).toEqual([upcoming.id]);
+  });
+
+  it('rejects includePast=yes from an admin with 400', async () => {
+    const admin = await createAdmin();
+    const res = await request(createApp())
+      .get('/api/events?includePast=yes')
+      .set(authHeader(admin));
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toContain('includePast');
   });
 });
