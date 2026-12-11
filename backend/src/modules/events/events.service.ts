@@ -2,7 +2,7 @@ import type { Event } from '@prisma/client';
 import { dbNow } from '../../db/dbNow.js';
 import { prisma } from '../../db/prisma.js';
 import { validationError } from '../../errors/AppError.js';
-import type { CreateEventInput } from './events.schemas.js';
+import type { CreateEventInput, ListEventsQuery } from './events.schemas.js';
 
 const pastStartsAt = () =>
   validationError('Request validation failed.', [
@@ -24,9 +24,7 @@ export interface EventPage {
 }
 
 /** Upcoming, non-deleted events by startsAt ascending; sold-out ones included (BR-14). */
-export async function listEvents(): Promise<EventPage> {
-  const page = 1;
-  const pageSize = 12;
+export async function listEvents({ page, pageSize }: ListEventsQuery): Promise<EventPage> {
   const now = await dbNow();
   const where = { deletedAt: null, startsAt: { gt: now } };
   const [items, total] = await Promise.all([

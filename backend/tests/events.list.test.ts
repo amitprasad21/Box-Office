@@ -69,7 +69,7 @@ describe('GET /api/events: pagination (BR-26, DEC-024, DEC-058)', () => {
     const second = (await get('?page=2')).body as EventPage;
     expect(second.items).toHaveLength(1);
     expect(second).toMatchObject({ page: 2, pageSize: 12, total: 13 });
-    expect(second.items[0]?.startsAt > (first.items[11]?.startsAt ?? '')).toBe(true);
+    expect((second.items[0]?.startsAt ?? '') > (first.items[11]?.startsAt ?? '')).toBe(true);
 
     const beyond = await get('?page=3');
     expect(beyond.status).toBe(200);

@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import type { CreateEventInput } from './events.schemas.js';
+import type { CreateEventInput, ListEventsQuery } from './events.schemas.js';
 import { serializeEvent } from './events.serializer.js';
 import * as eventsService from './events.service.js';
 
@@ -8,7 +8,7 @@ export async function create(req: Request, res: Response): Promise<void> {
   res.status(201).json(serializeEvent(event));
 }
 
-export async function list(_req: Request, res: Response): Promise<void> {
-  const page = await eventsService.listEvents();
+export async function list(req: Request, res: Response): Promise<void> {
+  const page = await eventsService.listEvents(req.query as unknown as ListEventsQuery);
   res.status(200).json({ ...page, items: page.items.map(serializeEvent) });
 }

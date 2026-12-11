@@ -3,7 +3,7 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { requireAdmin } from '../../middleware/requireAdmin.js';
 import { validate } from '../../middleware/validate.js';
 import * as eventsController from './events.controller.js';
-import { createEventBodySchema } from './events.schemas.js';
+import { createEventBodySchema, listEventsQuerySchema } from './events.schemas.js';
 
 // Chain per route: authenticate → requireAdmin (admin routes) → validate → controller,
 // giving the check order 401 → 403 → 400 (DEC-059). Authentication is mounted per route,
@@ -18,4 +18,9 @@ eventsRouter.post(
   eventsController.create,
 );
 
-eventsRouter.get('/', authenticate, eventsController.list);
+eventsRouter.get(
+  '/',
+  authenticate,
+  validate({ query: listEventsQuerySchema }),
+  eventsController.list,
+);

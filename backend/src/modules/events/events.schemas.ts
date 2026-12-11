@@ -62,3 +62,23 @@ export const createEventBodySchema = z.strictObject({
 });
 
 export type CreateEventInput = z.infer<typeof createEventBodySchema>;
+
+const positiveInt = (max?: number) => {
+  const base = z.coerce
+    .number({ error: 'Must be a whole number.' })
+    .int({ error: 'Must be a whole number.' });
+  const ranged = base.min(1, {
+    error: max ? `Must be between 1 and ${max}.` : 'Must be at least 1.',
+  });
+  return max ? ranged.max(max, { error: `Must be between 1 and ${max}.` }) : ranged;
+};
+
+/** page ≥ 1 (default 1), pageSize 1–50 (default 12; larger is rejected, not clamped) (BR-26). */
+export const paginationShape = {
+  page: positiveInt().default(1),
+  pageSize: positiveInt(50).default(12),
+};
+
+export const listEventsQuerySchema = z.strictObject(paginationShape);
+
+export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
