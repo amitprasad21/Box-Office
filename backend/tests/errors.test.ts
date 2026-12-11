@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { createApp } from '../src/app.js';
 import { AppError } from '../src/errors/AppError.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
-import { expectError } from './helpers/expectError.js';
+import { detailFields, errorOf, expectError } from './helpers/expectError.js';
 
 describe('unknown routes (DEC-058)', () => {
   it('GET /api/nope returns 404 NOT_FOUND in the envelope, not HTML', async () => {
@@ -27,8 +27,8 @@ describe('JSON body parsing (DEC-058)', () => {
       .set('Content-Type', 'application/json')
       .send('{"name": ');
     expectError(res, 400, 'VALIDATION_ERROR');
-    expect(res.body.error.message).toBe('Request body is not valid JSON.');
-    expect(res.body.error.details).toEqual([{ field: 'body', message: 'Malformed JSON.' }]);
+    expect(errorOf(res).message).toBe('Request body is not valid JSON.');
+    expect(errorOf(res).details).toEqual([{ field: 'body', message: 'Malformed JSON.' }]);
   });
 
   it('a body over 100 kB returns 400 VALIDATION_ERROR, not 413', async () => {
@@ -37,7 +37,7 @@ describe('JSON body parsing (DEC-058)', () => {
       .set('Content-Type', 'application/json')
       .send(JSON.stringify({ blob: 'x'.repeat(101 * 1024) }));
     expectError(res, 400, 'VALIDATION_ERROR');
-    expect(res.body.error.details).toEqual([
+    expect(errorOf(res).details).toEqual([
       { field: 'body', message: 'Request body is too large.' },
     ]);
   });
@@ -65,7 +65,7 @@ describe('errorHandler mapping (DEC-023, DEC-032)', () => {
   it('an unknown thrown error returns 500 INTERNAL_ERROR with a generic message and no stack', async () => {
     const res = await request(appThrowing(new Error('db password is hunter2'))).get('/boom');
     expectError(res, 500, 'INTERNAL_ERROR');
-    expect(res.body.error.message).toBe('Something went wrong. Please try again later.');
+    expect(errorOf(res).message).toBe('Something went wrong. Please try again later.');
     expect(JSON.stringify(res.body)).not.toMatch(/hunter2|at .*\.ts/);
   });
 
@@ -79,7 +79,7 @@ describe('errorHandler mapping (DEC-023, DEC-032)', () => {
   ] as const)('an AppError %s maps to status %i with its own message', async (code, status) => {
     const res = await request(appThrowing(new AppError(code, 'Specific message.'))).get('/boom');
     expectError(res, status, code);
-    expect(res.body.error.message).toBe('Specific message.');
+    expect(errorOf(res).message).toBe('Specific message.');
   });
 
   it('a VALIDATION_ERROR AppError keeps its details', async () => {
@@ -88,7 +88,7 @@ describe('errorHandler mapping (DEC-023, DEC-032)', () => {
       '/boom',
     );
     expectError(res, 400, 'VALIDATION_ERROR');
-    expect(res.body.error.details).toEqual(details);
+    expect(errorOf(res).details).toEqual(details);
   });
 
   it('a ZodError returns 400 VALIDATION_ERROR with dotted field paths', async () => {
@@ -96,20 +96,19 @@ describe('errorHandler mapping (DEC-023, DEC-032)', () => {
     const parsed = schema.safeParse({ seat: { row: 'A' }, name: 1 });
     const res = await request(appThrowing(parsed.error)).get('/boom');
     expectError(res, 400, 'VALIDATION_ERROR');
-    expect(res.body.error.message).toBe('Request validation failed.');
-    expect(res.body.error.details.map((d: { field: string }) => d.field)).toEqual([
-      'seat.row',
-      'name',
-    ]);
+    expect(errorOf(res).message).toBe('Request validation failed.');
+    expect(detailFields(res)).toEqual(['seat.row', 'name']);
   });
 });
 
 describe('ZodError unknown keys', () => {
   it('reports each unknown key by name as its field (API-SPECIFICATION 2.1)', async () => {
-    const parsed = z.strictObject({ name: z.string() }).safeParse({ name: 'x', role: 'ADMIN', x: 1 });
+    const parsed = z
+      .strictObject({ name: z.string() })
+      .safeParse({ name: 'x', role: 'ADMIN', x: 1 });
     const res = await request(appThrowing(parsed.error)).get('/boom');
     expectError(res, 400, 'VALIDATION_ERROR');
-    expect(res.body.error.details.map((d: { field: string }) => d.field)).toEqual(['role', 'x']);
+    expect(detailFields(res)).toEqual(['role', 'x']);
   });
 });
 
