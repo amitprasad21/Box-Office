@@ -23,7 +23,9 @@ export const notFoundHandler: RequestHandler = (_req, _res, next) => {
  * Uses req.log from pino-http, or `logger` when the error happened before it (bad JSON).
  */
 export function createErrorHandler(logger: Logger): ErrorRequestHandler {
-  return (err, req, res, _next) => {
+  return (err, req, res, next) => {
+    // Too late for an envelope: let Express close the connection.
+    if (res.headersSent) return next(err);
     const error = toAppError(err);
     if (error.status >= 500) (req.log ?? logger).error({ err: err as unknown }, 'unhandled error');
     const body: { code: string; message: string; details?: ErrorDetail[] } = {
@@ -61,6 +63,14 @@ function toAppError(err: unknown): AppError {
         { field: 'body', message: 'Request body is too large.' },
       ]);
   }
+  // Other body-parser failures (charset, encoding) are about the request body.
+  if (bodyParserType(err) !== undefined && isClientStatus(err)) {
+    return validationError('Request body could not be read.', [
+      { field: 'body', message: 'Unsupported body encoding.' },
+    ]);
+  }
+  // Any other 4xx raised by Express itself, e.g. a malformed percent-encoded path.
+  if (isClientStatus(err)) return validationError('Request is malformed.');
   return new AppError('INTERNAL_ERROR', 'Something went wrong. Please try again later.');
 }
 
@@ -68,6 +78,13 @@ function toAppError(err: unknown): AppError {
 function bodyParserType(err: unknown): string | undefined {
   if (typeof err !== 'object' || err === null || !('type' in err)) return undefined;
   return typeof err.type === 'string' ? err.type : undefined;
+}
+
+/** Errors from Express and body-parser carry an http status; 4xx means a client mistake. */
+function isClientStatus(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  const status = 'status' in err ? err.status : 'statusCode' in err ? err.statusCode : undefined;
+  return typeof status === 'number' && status >= 400 && status < 500;
 }
 
 /** P2002 names the violated columns (array) or the unique index (string), depending on the driver. */
