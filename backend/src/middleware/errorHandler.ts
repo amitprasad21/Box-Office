@@ -24,6 +24,11 @@ function toAppError(err: unknown): AppError {
       { field: 'body', message: 'Malformed JSON.' },
     ]);
   }
+  if (bodyParserType(err) === 'entity.too.large') {
+    return new AppError('VALIDATION_ERROR', 'Request body is too large.', [
+      { field: 'body', message: 'Request body is too large.' },
+    ]);
+  }
   return new AppError('INTERNAL_ERROR', 'Something went wrong. Please try again later.');
 }
 
