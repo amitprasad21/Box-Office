@@ -1,6 +1,8 @@
 import express, { type Express } from 'express';
+import { env } from './config/env.js';
 import { prisma } from './db/prisma.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createAuthRateLimiter } from './middleware/rateLimit.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 
 export interface AppOptions {
@@ -9,10 +11,16 @@ export interface AppOptions {
 }
 
 /** Builds the Express app without listening, so Supertest can use it (DEC-063). */
-export function createApp(_options: AppOptions = {}): Express {
+export function createApp(options: AppOptions = {}): Express {
   const app = express();
 
+  // Behind a proxy (Render) the limiter must key on the real client IP (DEC-060).
+  if (env.TRUST_PROXY !== false) app.set('trust proxy', env.TRUST_PROXY);
+
   app.use(express.json({ limit: '100kb' })); // 3. malformed or oversized → 400 (DEC-058)
+
+  // 5. Only the auth routes are rate-limited (DEC-030).
+  if (options.rateLimit ?? env.rateLimitEnabled) app.use('/api/auth', createAuthRateLimiter());
 
   // Public liveness and database readiness check; never rate-limited (DEC-026).
   // A failed query is reported as 503 with its own body, not the error envelope (DEC-058).
