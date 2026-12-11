@@ -30,7 +30,9 @@ eventsRouter.post(
  * 403 even when other params are invalid (403 before 400, DEC-058). "false" is open to all.
  */
 const requireAdminForIncludePast: RequestHandler = (req, res, next) => {
-  if (req.query.includePast === 'true') return requireAdmin(req, res, next);
+  // A repeated key arrives as an array; any 'true' in it still needs an admin.
+  const values: unknown[] = [req.query.includePast].flat();
+  if (values.includes('true')) return requireAdmin(req, res, next);
   next();
 };
 
