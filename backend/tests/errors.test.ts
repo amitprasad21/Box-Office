@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -109,5 +110,41 @@ describe('ZodError unknown keys', () => {
     const res = await request(appThrowing(parsed.error)).get('/boom');
     expectError(res, 400, 'VALIDATION_ERROR');
     expect(res.body.error.details.map((d: { field: string }) => d.field)).toEqual(['role', 'x']);
+  });
+});
+
+describe('Prisma unique violations (P2002)', () => {
+  const p2002 = (target: unknown) =>
+    new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+      code: 'P2002',
+      clientVersion: Prisma.prismaVersion.client,
+      meta: { target },
+    });
+
+  it('on code returns 409 EVENT_CODE_TAKEN', async () => {
+    const res = await request(appThrowing(p2002(['code']))).get('/boom');
+    expectError(res, 409, 'EVENT_CODE_TAKEN');
+  });
+
+  it('on email returns 409 EMAIL_TAKEN (array or index-name target)', async () => {
+    expectError(await request(appThrowing(p2002(['email']))).get('/boom'), 409, 'EMAIL_TAKEN');
+    expectError(
+      await request(appThrowing(p2002('users_email_key'))).get('/boom'),
+      409,
+      'EMAIL_TAKEN',
+    );
+  });
+
+  it('on another target returns 500 INTERNAL_ERROR', async () => {
+    const res = await request(appThrowing(p2002(['id']))).get('/boom');
+    expectError(res, 500, 'INTERNAL_ERROR');
+  });
+
+  it('another Prisma error code returns 500 INTERNAL_ERROR', async () => {
+    const error = new Prisma.PrismaClientKnownRequestError('Record not found', {
+      code: 'P2025',
+      clientVersion: Prisma.prismaVersion.client,
+    });
+    expectError(await request(appThrowing(error)).get('/boom'), 500, 'INTERNAL_ERROR');
   });
 });
