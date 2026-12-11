@@ -98,7 +98,7 @@ export function AppLayout() {
               <p className="text-body-sm text-ink-muted">
                 {user?.name}
                 {isAdmin && (
-                  <span className="ml-2 rounded-xs border border-line-strong px-2 text-caption text-ink-muted">
+                  <span className="ml-2 rounded-xs bg-sunken px-2 py-0.5 text-caption font-semibold text-ink-muted">
                     Admin
                   </span>
                 )}
