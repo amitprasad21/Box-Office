@@ -1,28 +1,59 @@
 import { z } from 'zod';
+import { trimmedString } from '../shared/schemas.js';
 
 const CATEGORIES = ['CONCERT', 'CONFERENCE', 'SPORTS', 'THEATRE', 'COMEDY', 'OTHER'] as const;
 
+export const MAX_CAPACITY = 100_000; // DEC-055
+export const MAX_PRICE_CENTS = 10_000_000; // ₹1,00,000 in paise (DEC-015)
+
+/** Absolute http(s) URL only: no ftp, javascript: or data: (SEC-17). */
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/** Trimmed, then uppercased, then 3–20 of A–Z, 0–9 and '-' (BR-20). */
+const codeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9-]{3,20}$/, {
+    error: 'Must be 3 to 20 characters: letters, digits and hyphens.',
+  });
+
+const optionalText = (schema: z.ZodType<string>) =>
+  schema.nullish().transform((value) => value ?? null);
+
 export const createEventBodySchema = z.strictObject({
-  code: z
-    .string()
-    .trim()
-    .transform((value) => value.toUpperCase()),
-  name: z.string().trim(),
-  venue: z.string().trim(),
-  category: z.enum(CATEGORIES),
-  startsAt: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
-  ticketPriceCents: z.int(),
-  capacity: z.int(),
-  description: z
-    .string()
-    .trim()
-    .nullish()
-    .transform((value) => value ?? null),
-  imageUrl: z
-    .string()
-    .trim()
-    .nullish()
-    .transform((value) => value ?? null),
+  code: codeSchema,
+  name: trimmedString(1, 120),
+  venue: trimmedString(1, 120),
+  category: z.enum(CATEGORIES, { error: `Must be one of ${CATEGORIES.join(', ')}.` }),
+  startsAt: z.iso
+    .datetime({ offset: true, error: 'Must be an ISO 8601 date-time with an offset.' })
+    .transform((value) => new Date(value)),
+  ticketPriceCents: z
+    .int({ error: 'Must be a whole number of paise.' })
+    .min(0, { error: `Must be between 0 and ${MAX_PRICE_CENTS}.` })
+    .max(MAX_PRICE_CENTS, { error: `Must be between 0 and ${MAX_PRICE_CENTS}.` }),
+  capacity: z
+    .int({ error: 'Must be a whole number.' })
+    .min(1, { error: `Must be between 1 and ${MAX_CAPACITY}.` })
+    .max(MAX_CAPACITY, { error: `Must be between 1 and ${MAX_CAPACITY}.` }),
+  description: optionalText(
+    z.string().trim().max(2000, { error: 'Must be at most 2000 characters.' }),
+  ),
+  imageUrl: optionalText(
+    z
+      .string()
+      .trim()
+      .max(2048, { error: 'Must be at most 2048 characters.' })
+      .refine(isHttpUrl, { error: 'Must be an http or https URL.' }),
+  ),
 });
 
 export type CreateEventInput = z.infer<typeof createEventBodySchema>;
