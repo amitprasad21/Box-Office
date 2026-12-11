@@ -5,7 +5,13 @@ import type { Event, User } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
 import { detailFields, expectError } from './helpers/expectError.js';
-import { authHeader, createAdmin, createUpcomingEvent, createUser } from './helpers/factories.js';
+import {
+  authHeader,
+  createAdmin,
+  createUpcomingEvent,
+  createUser,
+  insertDeletedEvent,
+} from './helpers/factories.js';
 import { expectInventoryInvariant } from './helpers/invariant.js';
 
 interface BookingBody {
@@ -207,5 +213,54 @@ describe('POST /api/events/:id/book: validation (BR-02, BR-28)', () => {
     await book(user, event.id, { tickets: 100_000 }).expect(201);
 
     expect(await seatsOf(event)).toBe(0);
+  });
+});
+
+describe('POST /api/events/:id/book: failure diagnosis (BR-02, BR-03)', () => {
+  async function expectNothingBooked(event: Pick<Event, 'id'>, seats: number): Promise<void> {
+    expect(await seatsOf(event)).toBe(seats);
+    expect(await prisma.booking.count()).toBe(0);
+  }
+
+  it('TC-API-BOOK-06: one more than available → 409 INSUFFICIENT_SEATS', async () => {
+    const user = await createUser();
+    const event = await createUpcomingEvent({ capacity: 5 });
+
+    expectError(await book(user, event.id, { tickets: 6 }), 409, 'INSUFFICIENT_SEATS');
+    await expectNothingBooked(event, 5);
+  });
+
+  it('TC-API-BOOK-06: more tickets than capacity is 409, not 400', async () => {
+    const user = await createUser();
+    const event = await createUpcomingEvent({ capacity: 5 });
+
+    expectError(await book(user, event.id, { tickets: 100_000 }), 409, 'INSUFFICIENT_SEATS');
+    await expectNothingBooked(event, 5);
+  });
+
+  it('TC-API-BOOK-05: a sold-out event → 409 INSUFFICIENT_SEATS', async () => {
+    const user = await createUser();
+    const other = await createUser();
+    const event = await createUpcomingEvent({ capacity: 5 });
+    await book(user, event.id, { tickets: 5 }).expect(201);
+
+    expectError(await book(other, event.id, { tickets: 1 }), 409, 'INSUFFICIENT_SEATS');
+    expect(await seatsOf(event)).toBe(0);
+    expect(await prisma.booking.count()).toBe(1);
+  });
+
+  it('TC-API-BOOK-09: an unknown event → 404', async () => {
+    const user = await createUser();
+
+    expectError(await book(user, randomUUID(), { tickets: 1 }), 404, 'NOT_FOUND');
+    expect(await prisma.booking.count()).toBe(0);
+  });
+
+  it('TC-API-BOOK-09: a soft-deleted event → 404', async () => {
+    const user = await createUser();
+    const event = await insertDeletedEvent({ capacity: 5 });
+
+    expectError(await book(user, event.id, { tickets: 1 }), 404, 'NOT_FOUND');
+    await expectNothingBooked(event, 5);
   });
 });
