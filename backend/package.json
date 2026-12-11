@@ -44,5 +44,8 @@
   "overrides": {
     "effect": "^3.22.6",
     "deepmerge-ts": "^8.0.2"
+  },
+  "prisma": {
+    "seed": "tsx --env-file-if-exists=.env prisma/seed.ts"
   }
 }
