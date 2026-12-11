@@ -9,6 +9,7 @@ import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.j
 import { createAuthRateLimiter } from './middleware/rateLimit.js';
 import { createRequestLogger } from './middleware/requestLogger.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { bookingsRouter } from './modules/bookings/bookings.routes.js';
 
 export interface AppOptions {
   /** Enables the /api/auth rate limiter; defaults to on outside tests (DEC-063). */
@@ -46,6 +47,7 @@ export function createApp(options: AppOptions = {}): Express {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api', bookingsRouter);
 
   app.use(notFoundHandler); // 7. unmatched route or method → 404 envelope
   app.use(createErrorHandler(logger)); // 8. every error → envelope, 500 stacks logged
