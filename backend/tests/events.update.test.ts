@@ -211,3 +211,20 @@ describe('PUT /api/events/:id: a changed startsAt must be in the future (BR-08, 
     expect(detailFields(res)).toEqual(['startsAt']);
   });
 });
+
+describe('PUT /api/events/:id: code uniqueness (BR-01, DEC-057)', () => {
+  it("returns 409 EVENT_CODE_TAKEN for another event's code and leaves the event unchanged", async () => {
+    await createUpcomingEvent({ code: 'ROCK-01' });
+    const jazz = await createUpcomingEvent({ code: 'JAZZ-01' });
+    const res = await putAsAdmin(jazz.id, updateBody(jazz, { code: 'rock-01' }));
+    expectError(res, 409, 'EVENT_CODE_TAKEN');
+    expect(await prisma.event.findUniqueOrThrow({ where: { id: jazz.id } })).toEqual(jazz);
+  });
+
+  it('returns 409 EVENT_CODE_TAKEN for the code of a soft-deleted event', async () => {
+    await insertDeletedEvent({ code: 'GONE-01' });
+    const event = await createUpcomingEvent();
+    const res = await putAsAdmin(event.id, updateBody(event, { code: 'GONE-01' }));
+    expectError(res, 409, 'EVENT_CODE_TAKEN');
+  });
+});
