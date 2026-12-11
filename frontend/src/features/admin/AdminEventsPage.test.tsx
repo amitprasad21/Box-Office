@@ -167,3 +167,21 @@ describe('AdminEventsPage states (TC-UI-ADM-08, AC-ADM-14)', () => {
     expect(await screen.findByText('All events are shown.')).toBeInTheDocument();
   });
 });
+
+describe('AdminEventsPage dialogs (RESPONSIVE §4.6)', () => {
+  it('opens New event and returns focus to it on Cancel', async () => {
+    stubFetch({ status: 200, body: eventPage([arijit]) });
+    renderPage();
+    await screen.findByRole('rowheader', { name: /Arijit Live/ });
+    const user = userEvent.setup();
+
+    const open = screen.getByRole('button', { name: 'New event' });
+    await user.click(open);
+    const dialog = screen.getByRole('dialog', { name: 'New event' });
+    expect(within(dialog).getByLabelText('Code')).toHaveFocus();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(open).toHaveFocus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
