@@ -112,7 +112,16 @@ export async function cancelBooking(userId: string, bookingId: string) {
       where: { id: bookingId, status: 'CONFIRMED', event: { startsAt: { gt: now } } },
       data: { status: 'CANCELLED', cancelledAt: now },
     });
-    if (count === 0) throw conflict('ALREADY_CANCELLED', 'This booking is already cancelled.');
+    if (count === 0) {
+      // Re-read only to choose the message; the guarded update already decided (INVENTORY 5.2).
+      const current = await tx.booking.findUniqueOrThrow({
+        where: { id: bookingId },
+        select: { status: true },
+      });
+      throw current.status === 'CANCELLED'
+        ? conflict('ALREADY_CANCELLED', 'This booking is already cancelled.')
+        : conflict('EVENT_STARTED', 'This event has already started.');
+    }
 
     // 3. Restore the seats in the same transaction.
     await tx.event.update({
