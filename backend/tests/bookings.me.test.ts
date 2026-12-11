@@ -186,8 +186,19 @@ describe('GET /api/bookings/me (REQ-13, BR-25)', () => {
       .set(authHeader(alice))
       .send({ tickets: 2 })
       .expect(201);
-    // The price changes through Prisma until the admin PUT endpoint is merged.
-    await prisma.event.update({ where: { id: event.id }, data: { ticketPriceCents: 75_000 } });
+    const admin = await createAdmin();
+    await request(app)
+      .put(`/api/events/${event.id}`)
+      .set(authHeader(admin))
+      .send({
+        code: event.code,
+        name: event.name,
+        venue: event.venue,
+        category: event.category,
+        startsAt: event.startsAt.toISOString(),
+        ticketPriceCents: 75_000,
+      })
+      .expect(200);
 
     const second = await request(app)
       .post(`/api/events/${event.id}/book`)
