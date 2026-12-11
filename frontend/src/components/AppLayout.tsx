@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { LogOut, Menu } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
+import { Button } from './ui/Button';
 
 const MENU_ID = 'main-menu';
 
@@ -51,17 +52,17 @@ export function AppLayout() {
             Box Office
           </Link>
 
-          <button
+          <Button
             ref={menuButtonRef}
-            type="button"
+            variant="ghost"
             aria-expanded={menuOpen}
             aria-controls={MENU_ID}
             onClick={() => setMenuOpen((open) => !open)}
-            className="inline-flex h-11 items-center gap-2 rounded-sm px-3 text-label text-ink transition-colors duration-(--duration-quick) ease-out hover:bg-sunken active:bg-skeleton lg:hidden"
+            icon={<Menu size={20} strokeWidth={1.75} aria-hidden="true" />}
+            className="lg:hidden"
           >
-            <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
             Menu
-          </button>
+          </Button>
 
           <div
             id={MENU_ID}
@@ -102,14 +103,14 @@ export function AppLayout() {
                   </span>
                 )}
               </p>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
                 onClick={() => logout()}
-                className="-ml-3 inline-flex h-11 items-center gap-2 self-start rounded-sm px-3 text-label text-ink transition-colors duration-(--duration-quick) ease-out hover:bg-sunken active:bg-skeleton lg:ml-0 lg:self-auto"
+                icon={<LogOut size={16} strokeWidth={1.75} aria-hidden="true" />}
+                className="-ml-4 self-start lg:ml-0 lg:self-auto"
               >
-                <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
                 Log out
-              </button>
+              </Button>
             </div>
           </div>
         </div>
