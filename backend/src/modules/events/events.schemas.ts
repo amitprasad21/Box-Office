@@ -106,16 +106,41 @@ const priceQuery = z.coerce
   .min(0, { error: `Must be between 0 and ${MAX_PRICE_CENTS}.` })
   .max(MAX_PRICE_CENTS, { error: `Must be between 0 and ${MAX_PRICE_CENTS}.` });
 
-/** Search filters, all optional and AND-combined (BR-15). */
-export const searchEventsQuerySchema = z.strictObject({
-  ...paginationShape,
-  name: z.string().trim().max(120, { error: 'Must be at most 120 characters.' }).optional(),
-  venue: z.string().trim().max(120, { error: 'Must be at most 120 characters.' }).optional(),
-  category: categorySchema.optional(),
-  from: isoDateTime.optional(),
-  to: isoDateTime.optional(),
-  minPriceCents: priceQuery.optional(),
-  maxPriceCents: priceQuery.optional(),
-});
+/** Drops params whose value is empty or whitespace only: they count as absent (DEC-063). */
+function dropBlankParams(query: unknown): unknown {
+  if (typeof query !== 'object' || query === null) return query;
+  return Object.fromEntries(
+    Object.entries(query).filter(([, value]) => !(typeof value === 'string' && !value.trim())),
+  );
+}
+
+/** Search filters, all optional and AND-combined (BR-15); unknown params are 400 (DEC-058). */
+export const searchEventsQuerySchema = z.preprocess(
+  dropBlankParams,
+  z
+    .strictObject({
+      ...paginationShape,
+      name: z.string().trim().max(120, { error: 'Must be at most 120 characters.' }).optional(),
+      venue: z.string().trim().max(120, { error: 'Must be at most 120 characters.' }).optional(),
+      category: categorySchema.optional(),
+      from: isoDateTime.optional(),
+      to: isoDateTime.optional(),
+      minPriceCents: priceQuery.optional(),
+      maxPriceCents: priceQuery.optional(),
+    })
+    .superRefine((query, ctx) => {
+      if (query.from && query.to && query.from > query.to) {
+        ctx.addIssue({ code: 'custom', path: ['from'], message: 'Must not be after to.' });
+      }
+      const { minPriceCents: min, maxPriceCents: max } = query;
+      if (min !== undefined && max !== undefined && min > max) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['minPriceCents'],
+          message: 'Must not be greater than maxPriceCents.',
+        });
+      }
+    }),
+);
 
 export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;
