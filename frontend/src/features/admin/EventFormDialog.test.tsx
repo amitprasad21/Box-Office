@@ -253,3 +253,113 @@ describe('EventFormDialog: create errors (TC-UI-ADM-03)', () => {
     expect(field('Code')).not.toBeInvalid();
   });
 });
+
+function renderEdit(event = arijit) {
+  const onClose = vi.fn();
+  const utils = renderWithProviders(
+    <EventFormDialog mode="edit" event={event} open onClose={onClose} />,
+    { route: '/admin/events', auth: adminAuth },
+  );
+  const invalidate = vi.spyOn(utils.queryClient, 'invalidateQueries');
+  return { ...utils, onClose, invalidate };
+}
+
+const save = (user = userEvent.setup()) =>
+  user.click(within(dialog()).getByRole('button', { name: 'Save changes' }));
+
+describe('EventFormDialog: edit (TC-UI-ADM-05, AC-ADM-11)', () => {
+  it('is prefilled from the event and shows capacity as read-only text', () => {
+    renderEdit();
+
+    expect(within(dialog()).getByRole('heading', { name: 'Edit event' })).toBeInTheDocument();
+    expect(field('Code')).toHaveValue('ARJ-24');
+    expect(field('Code')).toHaveFocus();
+    expect(field('Name')).toHaveValue('Arijit Live');
+    expect(field('Venue')).toHaveValue('Bandra Kurla Arena, Mumbai');
+    expect(field('Category')).toHaveValue('CONCERT');
+    expect(field('Starts at')).toHaveValue('2099-03-14T19:30');
+    expect(field('Ticket price (₹)')).toHaveValue(1499);
+    expect(field('Image URL')).toHaveValue('https://images.example.com/events/arijit.jpg');
+    expect(field('Description')).toHaveValue('An evening of film songs.');
+    expect(
+      within(dialog()).getByText('Capacity 200. Use Add seats to increase it.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Capacity')).not.toBeInTheDocument();
+  });
+
+  it('requires a future start only when the start time changes (DEC-020)', () => {
+    renderEdit();
+
+    expect(field('Starts at')).not.toHaveAttribute('min');
+    fireEvent.change(field('Starts at'), { target: { value: '2099-03-15T19:30' } });
+    expect(field('Starts at')).toHaveAttribute('min');
+  });
+
+  it('PUTs every detail field, the stored start time, and no seat fields', async () => {
+    const fetch = stubFetch({ status: 200, body: { ...arijit, name: 'Arijit Live: Encore' } });
+    const { onClose, invalidate } = renderEdit();
+    const user = userEvent.setup();
+    await user.clear(field('Name'));
+    await user.type(field('Name'), 'Arijit Live: Encore');
+
+    await save(user);
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const { url, method, body } = fetchCall(fetch);
+    expect(method).toBe('PUT');
+    expect(url).toBe(`/api/events/${arijit.id}`);
+    expect(body).toEqual({
+      code: 'ARJ-24',
+      name: 'Arijit Live: Encore',
+      venue: 'Bandra Kurla Arena, Mumbai',
+      category: 'CONCERT',
+      startsAt: arijit.startsAt,
+      ticketPriceCents: 149900,
+      description: 'An evening of film songs.',
+      imageUrl: 'https://images.example.com/events/arijit.jpg',
+    });
+    expect(screen.getByText('Changes saved.')).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['events'] });
+  });
+
+  it('sends null for an emptied description and image URL (full replacement, DEC-058)', async () => {
+    const fetch = stubFetch({
+      status: 200,
+      body: { ...arijit, description: null, imageUrl: null },
+    });
+    const { onClose } = renderEdit();
+    const user = userEvent.setup();
+    await user.clear(field('Description'));
+    await user.clear(field('Image URL'));
+
+    await save(user);
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(fetchCall(fetch).body).toMatchObject({ description: null, imageUrl: null });
+  });
+
+  it('sends a changed start time as ISO UTC', async () => {
+    const fetch = stubFetch({ status: 200, body: arijit });
+    const { onClose } = renderEdit();
+    fireEvent.change(field('Starts at'), { target: { value: '2099-03-15T18:00' } });
+
+    await save();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(fetchCall(fetch).body).toMatchObject({ startsAt: '2099-03-15T12:30:00.000Z' });
+  });
+
+  it.each([
+    ['EVENT_STARTED', 409, 'This event has started and can no longer be changed.'],
+    ['NOT_FOUND', 404, 'This event no longer exists. It may have been deleted.'],
+  ])('shows the %s copy and refetches events', async (code, status, copy) => {
+    stubFetch({ status, body: errorBody(code) });
+    const { onClose, invalidate } = renderEdit();
+
+    await save();
+
+    await waitFor(() => expect(within(dialog()).getByRole('alert')).toHaveTextContent(copy));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['events'] });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

@@ -184,4 +184,18 @@ describe('AdminEventsPage dialogs (RESPONSIVE §4.6)', () => {
     await waitFor(() => expect(open).toHaveFocus());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('opens Edit for the row and returns focus to that Edit button on Escape', async () => {
+    stubFetch({ status: 200, body: eventPage([arijit, derby]) });
+    renderPage();
+    const user = userEvent.setup();
+
+    const edit = await screen.findByRole('button', { name: 'Edit Derby Final' });
+    await user.click(edit);
+    const dialog = screen.getByRole('dialog', { name: 'Edit event' });
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Derby Final');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(edit).toHaveFocus());
+  });
 });
