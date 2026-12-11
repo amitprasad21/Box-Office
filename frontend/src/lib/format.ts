@@ -13,3 +13,45 @@ export function formatPrice(paise: number): string {
 export function formatCount(n: number): string {
   return new Intl.NumberFormat('en-IN').format(n);
 }
+
+/**
+ * ISO instant → "Sun, 14 Mar 2027, 7:30 pm IST" in the browser's locale and zone (DEC-017).
+ * dateStyle/timeStyle cannot be combined with timeZoneName, hence the explicit fields.
+ */
+export function formatDateTime(iso: string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(new Date(iso));
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** ISO instant → local "YYYY-MM-DDTHH:mm" for <input type="datetime-local">. */
+export function toDateTimeLocal(iso: string): string {
+  const d = new Date(iso);
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+    `T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  );
+}
+
+function localDate(day: string, h: number, m: number, s: number, ms: number): Date {
+  const [y, mo, d] = day.split('-').map(Number);
+  return new Date(y, mo - 1, d, h, m, s, ms);
+}
+
+/** "YYYY-MM-DD" (from <input type="date">) → ISO UTC of local 00:00:00.000 that day. */
+export function localDayStartIso(day: string): string {
+  return localDate(day, 0, 0, 0, 0).toISOString();
+}
+
+/** "YYYY-MM-DD" → ISO UTC of local 23:59:59.999 that day (API ranges are inclusive). */
+export function localDayEndIso(day: string): string {
+  return localDate(day, 23, 59, 59, 999).toISOString();
+}
