@@ -30,3 +30,17 @@ describe('GET /api/events/search: name (REQ-08, BR-15)', () => {
     expect(await searchNames('?name=rock')).toEqual(['Hard Rock Live', 'ROCK Night']);
   });
 });
+
+describe('GET /api/events/search: venue and category (BR-15)', () => {
+  it('matches a partial venue case-insensitively', async () => {
+    await createUpcomingEvent({ name: 'At the arena', venue: 'Bandra Kurla Arena' });
+    await createUpcomingEvent({ name: 'At the dome', venue: 'NSCI Dome' });
+    expect(await searchNames('?venue=ARENA')).toEqual(['At the arena']);
+  });
+
+  it('matches the category exactly', async () => {
+    await createUpcomingEvent({ name: 'Gig', category: 'CONCERT' });
+    await createUpcomingEvent({ name: 'Match', category: 'SPORTS' });
+    expect(await searchNames('?category=SPORTS')).toEqual(['Match']);
+  });
+});
