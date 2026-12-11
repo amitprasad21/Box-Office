@@ -7,7 +7,8 @@ import { Button } from '../../components/ui/Button';
 import { formatCount } from '../../lib/format';
 import { EventCard } from './EventCard';
 import { EventCardSkeleton } from './EventCardSkeleton';
-import { useEvents, type EventFilters } from './useEvents';
+import { EventFilters as FilterBar } from './EventFilters';
+import { hasFilters, useEvents, type EventFilters } from './useEvents';
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
@@ -16,8 +17,16 @@ const gridClass = 'grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-
 /** /events: result summary, card grid, Load more and the page states (SCREEN-SPECIFICATIONS §5). */
 export function EventsPage() {
   const { isAdmin } = useAuth();
-  const [filters] = useState<EventFilters>({});
+  const [filters, setFilters] = useState<EventFilters>({});
+  // Bumped by "Clear filters" in the empty state so the filter form remounts blank.
+  const [filterFormKey, setFilterFormKey] = useState(0);
   const query = useEvents(filters);
+  const filtered = hasFilters(filters);
+
+  function clearFilters() {
+    setFilters({});
+    setFilterFormKey((key) => key + 1);
+  }
   const { data, isPending, isFetching, isFetchingNextPage, hasNextPage } = query;
 
   // Items that replace a visible skeleton get the M6 reveal; cached items render as is.
@@ -65,6 +74,18 @@ export function EventsPage() {
         error={query.error}
         onRetry={() => void query.refetch()}
         retrying={isFetching}
+      />
+    );
+  } else if (events.length === 0 && filtered) {
+    content = (
+      <EmptyState
+        title="No events match these filters."
+        body="Try a wider date or price range, or clear the filters."
+        action={
+          <Button variant="secondary" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        }
       />
     );
   } else if (events.length === 0) {
@@ -137,6 +158,16 @@ export function EventsPage() {
             : ''}
         </p>
       </div>
+      <FilterBar
+        key={filterFormKey}
+        applied={filters}
+        onSubmit={(next) => {
+          setRevealFrom(Infinity);
+          setFilters(next);
+        }}
+        onClear={() => setFilters({})}
+        serverError={filtered ? query.error : null}
+      />
       {content}
       <p aria-live="polite" className="sr-only">
         {loadedMessage}
