@@ -152,3 +152,19 @@ describe('DELETE /api/events/:id: bookings (BR-13, DEC-057)', () => {
     expect(row.seatsAvailable).toBe(5);
   });
 });
+
+describe('DELETE /api/events/:id: started events keep their bookings (DEC-057)', () => {
+  it('leaves CONFIRMED bookings of a started event untouched', async () => {
+    const started = await insertStartedEvent({ capacity: 5, seatsAvailable: 3 });
+    const alice = await createUser();
+    const booking = await insertBooking(alice.id, started, 2);
+
+    expect((await deleteAsAdmin(started.id)).status).toBe(204);
+
+    const after = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(after).toMatchObject({ status: 'CONFIRMED', cancelledAt: null });
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: started.id } });
+    expect(row.deletedAt).not.toBeNull();
+    expect(row.seatsAvailable).toBe(3);
+  });
+});
