@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { prisma } from '../src/db/prisma.js';
+import { detailFields, expectError } from './helpers/expectError.js';
 
 interface AuthBody {
   token: string;
@@ -63,5 +64,52 @@ describe('POST /api/auth/register: happy path (REQ-03, REQ-05)', () => {
     expect(Object.keys(payload).sort()).toEqual(['exp', 'iat', 'sub']);
     expect(payload.sub).toBe(body.user.id);
     expect(payload.exp! - payload.iat!).toBe(86_400);
+  });
+});
+
+/** A syntactically valid address of exactly `length` characters (64-char local part). */
+function emailOfLength(length: number): string {
+  const local = 'a'.repeat(64);
+  let domain = '';
+  let remaining = length - local.length - 1 - '.com'.length;
+  while (remaining > 0) {
+    const label = Math.min(63, remaining - (domain ? 1 : 0));
+    domain += (domain ? '.' : '') + 'b'.repeat(label);
+    remaining = length - local.length - 1 - '.com'.length - domain.length;
+  }
+  return `${local}@${domain}.com`;
+}
+
+describe('POST /api/auth/register: field validation (REQ-03, BR-16, BR-18)', () => {
+  it.each([
+    ['empty name', { name: '' }, 'name'],
+    ['whitespace-only name', { name: '    ' }, 'name'],
+    ['name over 100 characters', { name: 'n'.repeat(101) }, 'name'],
+    ['missing name', { name: undefined }, 'name'],
+    ['invalid email', { email: 'priya.example.com' }, 'email'],
+    ['email over 254 characters', { email: emailOfLength(255) }, 'email'],
+    ['non-string email', { email: 42 }, 'email'],
+    ['role ADMIN', { role: 'ADMIN' }, 'role'],
+    ['an unknown key', { nickname: 'P' }, 'nickname'],
+  ])('%s → 400 on that field and no user created', async (_label, override, field) => {
+    const res = await register({ ...validRegistration, ...override });
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toContain(field);
+    expect(await prisma.user.count()).toBe(0);
+  });
+
+  it.each([
+    ['a 1-character name', { name: 'P' }],
+    ['a 100-character name (after trimming)', { name: `  ${'n'.repeat(100)}  ` }],
+    ['a 254-character email', { email: emailOfLength(254) }],
+  ])('accepts %s', async (_label, override) => {
+    const res = await register({ ...validRegistration, ...override });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+  });
+
+  it('an empty body → 400 naming every required field', async () => {
+    const res = await request(createApp()).post('/api/auth/register');
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res).sort()).toEqual(['email', 'name', 'password']);
   });
 });
