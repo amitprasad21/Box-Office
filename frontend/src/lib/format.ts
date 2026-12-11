@@ -55,3 +55,15 @@ export function localDayStartIso(day: string): string {
 export function localDayEndIso(day: string): string {
   return localDate(day, 23, 59, 59, 999).toISOString();
 }
+
+/**
+ * Typed rupees ("1499.5") → integer paise (149950) with string arithmetic, so "0.29"
+ * becomes 29 and never 28.999…. Returns null for anything that is not a non-negative
+ * amount with at most 2 decimals; range checks are left to the form and the API.
+ */
+export function rupeesToPaise(input: string): number | null {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(input.trim());
+  if (!match) return null;
+  const [, rupees, fraction = ''] = match;
+  return Number(rupees) * 100 + Number(fraction.padEnd(2, '0'));
+}
