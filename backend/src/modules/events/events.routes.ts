@@ -5,13 +5,14 @@ import { validate } from '../../middleware/validate.js';
 import * as eventsController from './events.controller.js';
 import { createEventBodySchema } from './events.schemas.js';
 
-// Chain: authenticate → requireAdmin (admin routes) → validate → controller (401 → 403 → 400).
+// Chain per route: authenticate → requireAdmin (admin routes) → validate → controller,
+// giving the check order 401 → 403 → 400 (DEC-059). Authentication is mounted per route,
+// not router-wide, so an unknown path or method under /api/events stays 404 (DEC-058).
 export const eventsRouter = Router();
-
-eventsRouter.use(authenticate);
 
 eventsRouter.post(
   '/',
+  authenticate,
   requireAdmin,
   validate({ body: createEventBodySchema }),
   eventsController.create,
