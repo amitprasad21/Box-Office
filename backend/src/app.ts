@@ -1,5 +1,6 @@
 import express, { type Express } from 'express';
 import { prisma } from './db/prisma.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 export interface AppOptions {
   /** Enables the /api/auth rate limiter; defaults to on outside tests (DEC-063). */
@@ -20,6 +21,9 @@ export function createApp(_options: AppOptions = {}): Express {
       res.status(503).json({ status: 'unavailable' });
     }
   });
+
+  app.use(notFoundHandler); // 7. unmatched route or method → 404 envelope
+  app.use(errorHandler); // 8. every error → envelope
 
   return app;
 }
