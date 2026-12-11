@@ -110,6 +110,7 @@ export function updateEvent(id: string, input: UpdateEventInput): Promise<Event>
     const event = await tx.event.findFirst({ where: { id, deletedAt: null } });
     if (!event) throw eventNotFound();
     if (event.startsAt <= now) throw eventStarted();
+    if (input.startsAt <= now) throw pastStartsAt(); // 400 after 404/409 (DEC-059)
     const { count } = await tx.event.updateMany({
       where: { id, deletedAt: null, startsAt: { gt: now } },
       data: input,
