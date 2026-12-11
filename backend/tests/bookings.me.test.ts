@@ -179,6 +179,40 @@ describe('GET /api/bookings/me (REQ-13, BR-25)', () => {
     expect(typeof item?.totalPriceCents).toBe('number');
   });
 
+  it('TC-API-BOOK-12: a later price change does not alter existing bookings (BR-22)', async () => {
+    const alice = await createUser();
+    const event = await createUpcomingEvent({ capacity: 10, ticketPriceCents: 50_000 });
+    const app = createApp();
+    const first = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set(authHeader(alice))
+      .send({ tickets: 2 })
+      .expect(201);
+    // The price changes through Prisma until the admin PUT endpoint is merged.
+    await prisma.event.update({ where: { id: event.id }, data: { ticketPriceCents: 75_000 } });
+
+    const second = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set(authHeader(alice))
+      .send({ tickets: 1 })
+      .expect(201);
+    const items = itemsOf(await listMine(alice));
+
+    const firstId = (first.body as BookingItem).id;
+    const secondId = (second.body as BookingItem).id;
+    expect(items.find((item) => item.id === firstId)).toMatchObject({
+      unitPriceCents: 50_000,
+      totalPriceCents: 100_000,
+    });
+    expect(items.find((item) => item.id === secondId)).toMatchObject({
+      unitPriceCents: 75_000,
+      totalPriceCents: 75_000,
+    });
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: firstId } });
+    expect(row.unitPriceCents).toBe(50_000);
+    expect(row.totalPriceCents).toBe(100_000n);
+  });
+
   it('no token → 401; a deleted user’s token → 401', async () => {
     const ghost = await createUser();
     await prisma.user.delete({ where: { id: ghost.id } });
