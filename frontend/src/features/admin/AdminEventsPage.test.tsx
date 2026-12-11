@@ -213,4 +213,36 @@ describe('AdminEventsPage dialogs (RESPONSIVE §4.6)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(addSeats).toHaveFocus());
   });
+
+  it('returns focus to Delete when the admin keeps the event', async () => {
+    stubFetch({ status: 200, body: eventPage([arijit, derby]) });
+    renderPage();
+    const user = userEvent.setup();
+
+    const remove = await screen.findByRole('button', { name: 'Delete Derby Final' });
+    await user.click(remove);
+    const dialog = screen.getByRole('dialog', { name: 'Delete "Derby Final"?' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Keep event' }));
+    await waitFor(() => expect(remove).toHaveFocus());
+  });
+
+  it('after a delete, the row is gone and focus is on the page heading', async () => {
+    stubFetch(
+      { status: 200, body: eventPage([arijit, derby]) },
+      { status: 204 },
+      { status: 200, body: eventPage([arijit]) },
+    );
+    renderPage();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Delete Derby Final' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete "Derby Final"?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete event' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: 'Manage events' })).toHaveFocus(),
+    );
+    expect(screen.queryByRole('rowheader', { name: /Derby Final/ })).not.toBeInTheDocument();
+  });
 });
