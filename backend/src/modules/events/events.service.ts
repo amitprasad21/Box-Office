@@ -1,5 +1,5 @@
 import type { Event, Prisma } from '@prisma/client';
-import { dbNow } from '../../db/dbNow.js';
+import { dbNow, type DbClient } from '../../db/dbNow.js';
 import { prisma } from '../../db/prisma.js';
 import { conflict, notFound, validationError } from '../../errors/AppError.js';
 import type {
@@ -103,12 +103,18 @@ export async function searchEvents({
 const eventNotFound = () => notFound('Event not found.');
 const eventStarted = () => conflict('EVENT_STARTED', 'This event has already started.');
 
+/** The non-deleted event, or 404 NOT_FOUND (unknown and soft-deleted look the same, BR-13). */
+async function loadVisibleEventOr404(tx: DbClient, id: string): Promise<Event> {
+  const event = await tx.event.findFirst({ where: { id, deletedAt: null } });
+  if (!event) throw eventNotFound();
+  return event;
+}
+
 /** Replaces an event's detail fields; never writes capacity or seatsAvailable (BR-09). */
 export function updateEvent(id: string, input: UpdateEventInput): Promise<Event> {
   return prisma.$transaction(async (tx) => {
     const now = await dbNow(tx);
-    const event = await tx.event.findFirst({ where: { id, deletedAt: null } });
-    if (!event) throw eventNotFound();
+    const event = await loadVisibleEventOr404(tx, id);
     if (event.startsAt <= now) throw eventStarted();
     if (input.startsAt <= now) throw pastStartsAt(); // 400 after 404/409 (DEC-059)
     const { count } = await tx.event.updateMany({
