@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import type { Logger } from 'pino';
 import { ZodError } from 'zod';
 import {
   AppError,
@@ -9,22 +10,32 @@ import {
   type ErrorDetail,
 } from '../errors/AppError.js';
 import { zodIssueDetails } from '../errors/zodIssueDetails.js';
+import { logger as defaultLogger } from '../lib/logger.js';
 
 /** Any route or method not matched by a router (DEC-058). */
 export const notFoundHandler: RequestHandler = (_req, _res, next) => {
   next(notFound('Route not found.'));
 };
 
-/** The only place that writes error responses (DEC-023). */
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
-  const error = toAppError(err);
-  const body: { code: string; message: string; details?: ErrorDetail[] } = {
-    code: error.code,
-    message: error.message,
+/**
+ * The only place that writes error responses (DEC-023). Unexpected errors are logged with
+ * their stack at `error`; the body stays generic (DEC-032). Request data is never logged.
+ * Uses req.log from pino-http, or `logger` when the error happened before it (bad JSON).
+ */
+export function createErrorHandler(logger: Logger): ErrorRequestHandler {
+  return (err, req, res, _next) => {
+    const error = toAppError(err);
+    if (error.status >= 500) (req.log ?? logger).error({ err: err as unknown }, 'unhandled error');
+    const body: { code: string; message: string; details?: ErrorDetail[] } = {
+      code: error.code,
+      message: error.message,
+    };
+    if (error.details) body.details = error.details;
+    res.status(error.status).json({ error: body });
   };
-  if (error.details) body.details = error.details;
-  res.status(error.status).json({ error: body });
-};
+}
+
+export const errorHandler: ErrorRequestHandler = createErrorHandler(defaultLogger);
 
 function toAppError(err: unknown): AppError {
   if (err instanceof AppError) return err;
