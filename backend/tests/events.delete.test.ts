@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import type { User } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
 import type { EventPage } from './helpers/events.js';
@@ -13,6 +14,7 @@ import {
   createUser,
   insertStartedEvent,
 } from './helpers/factories.js';
+import { expectInventoryInvariant } from './helpers/invariant.js';
 
 async function deleteAsAdmin(id: string) {
   const admin = await createAdmin();
@@ -110,61 +112,77 @@ describe('DELETE /api/events/:id: soft delete (REQ-10, DEC-014)', () => {
   });
 });
 
-/** Inserts a booking directly; the booking API belongs to another track. */
-function insertBooking(
-  userId: string,
-  event: { id: string; ticketPriceCents: number },
-  tickets: number,
-  extra: { status?: 'CONFIRMED' | 'CANCELLED'; cancelledAt?: Date } = {},
-) {
-  return prisma.booking.create({
-    data: {
-      userId,
-      eventId: event.id,
-      tickets,
-      unitPriceCents: event.ticketPriceCents,
-      totalPriceCents: BigInt(event.ticketPriceCents) * BigInt(tickets),
-      ...extra,
-    },
-  });
+/** Books through the real endpoint (BR-04 copies the price onto the booking). */
+async function bookVia(user: User, eventId: string, tickets: number): Promise<string> {
+  const res = await request(createApp())
+    .post(`/api/events/${eventId}/book`)
+    .set(authHeader(user))
+    .send({ tickets })
+    .expect(201);
+  return (res.body as { id: string }).id;
+}
+
+function cancelVia(user: User, bookingId: string) {
+  return request(createApp()).post(`/api/bookings/${bookingId}/cancel`).set(authHeader(user));
 }
 
 describe('DELETE /api/events/:id: bookings (BR-13, DEC-057)', () => {
-  it('cancels the confirmed bookings of an upcoming event without restoring seats', async () => {
-    const event = await createUpcomingEvent({ capacity: 10, seatsAvailable: 5 });
+  it('TC-API-EVT-27: cancels the confirmed bookings of an upcoming event without restoring seats', async () => {
+    const event = await createUpcomingEvent({ capacity: 10 });
     const alice = await createUser();
     const bob = await createUser();
-    const a1 = await insertBooking(alice.id, event, 2);
-    const a2 = await insertBooking(alice.id, event, 3);
-    const t1 = new Date(Date.UTC(2026, 0, 1));
-    const b1 = await insertBooking(bob.id, event, 1, { status: 'CANCELLED', cancelledAt: t1 });
+    const a1 = await bookVia(alice, event.id, 2);
+    const a2 = await bookVia(alice, event.id, 3);
+    const b1 = await bookVia(bob, event.id, 1);
+    await cancelVia(bob, b1).expect(200);
+    const t1 = (await prisma.booking.findUniqueOrThrow({ where: { id: b1 } })).cancelledAt;
+    expect(t1).not.toBeNull();
 
-    expect((await deleteAsAdmin(event.id)).status).toBe(204);
+    const res = await deleteAsAdmin(event.id);
+    expect(res.status, JSON.stringify(res.body)).toBe(204);
 
     const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
-    for (const booking of [a1, a2]) {
-      const after = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    for (const id of [a1, a2]) {
+      const after = await prisma.booking.findUniqueOrThrow({ where: { id } });
       expect(after.status).toBe('CANCELLED');
       expect(after.cancelledAt).toEqual(row.deletedAt);
     }
-    const bobAfter = await prisma.booking.findUniqueOrThrow({ where: { id: b1.id } });
+    const bobAfter = await prisma.booking.findUniqueOrThrow({ where: { id: b1 } });
     expect(bobAfter.cancelledAt).toEqual(t1);
-    expect(row.seatsAvailable).toBe(5);
+    expect(row.seatsAvailable).toBe(5); // 10 - 2 - 3; not restored (BR-13)
+
+    const mine = await request(createApp()).get('/api/bookings/me').set(authHeader(alice));
+    expect(mine.status).toBe(200);
+    const items = (mine.body as { items: { id: string; status: string; event: unknown }[] }).items;
+    expect(items.map((item) => item.id).sort()).toEqual([a1, a2].sort());
+    for (const item of items) {
+      expect(item).toMatchObject({ status: 'CANCELLED', event: { id: event.id, isDeleted: true } });
+    }
+    expectError(await cancelVia(alice, a1), 409, 'ALREADY_CANCELLED');
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(
+      5,
+    );
   });
 });
 
 describe('DELETE /api/events/:id: started events keep their bookings (DEC-057)', () => {
-  it('leaves CONFIRMED bookings of a started event untouched', async () => {
-    const started = await insertStartedEvent({ capacity: 5, seatsAvailable: 3 });
+  it('TC-API-EVT-28: leaves CONFIRMED bookings of a started event untouched', async () => {
+    const event = await createUpcomingEvent({ capacity: 5 });
     const alice = await createUser();
-    const booking = await insertBooking(alice.id, started, 2);
+    const bookingId = await bookVia(alice, event.id, 2);
+    // The API refuses past dates, so the event is moved into the past through Prisma.
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { startsAt: new Date(Date.now() - 60_000) },
+    });
 
-    expect((await deleteAsAdmin(started.id)).status).toBe(204);
+    expect((await deleteAsAdmin(event.id)).status).toBe(204);
 
-    const after = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    const after = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
     expect(after).toMatchObject({ status: 'CONFIRMED', cancelledAt: null });
-    const row = await prisma.event.findUniqueOrThrow({ where: { id: started.id } });
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
     expect(row.deletedAt).not.toBeNull();
     expect(row.seatsAvailable).toBe(3);
+    await expectInventoryInvariant(event.id);
   });
 });
