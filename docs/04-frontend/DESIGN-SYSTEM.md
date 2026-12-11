@@ -25,7 +25,7 @@ The physical scene that sets the theme: people browse and book on a laptop or ph
 2. **One accent, spent only on the next action.** Vermilion marks the primary action on a screen, the active navigation item and the login poster field. It never decorates, never marks status, and never appears twice in competing buttons in the same view.
 3. **The perforation is a detail, not wallpaper.** The ticket-stub motif (notched edges, perforated line, stub) appears only where something *is* a ticket: event cards, booking cards and the booking success state. Everything else is flat paper ([DEC-033](../discovery/DECISION-LOG.md) risk note).
 4. **Every state tells the truth in words.** A disabled control always shows why ("Sold out", "Started"); errors name the problem and the next step; colour is never the only carrier of meaning (status badges have text and an icon).
-5. **Money and time are exact and aligned.** Prices are integer paise formatted with `Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })` ([DEC-015](../discovery/DECISION-LOG.md)); times display in the browser's local time zone with a time-zone abbreviation ([DEC-017](../discovery/DECISION-LOG.md)); all numerals in data use tabular figures so columns and totals line up.
+5. **Money and time are exact and aligned.** Prices are integer paise formatted with `Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })` ([DEC-015](../discovery/DECISION-LOG.md)); times display in the browser's local time zone with a time-zone abbreviation ([DEC-017](../discovery/DECISION-LOG.md)); numerals in money, counts and table columns use tabular figures so they line up; dates are prose and use proportional figures (tabular figures widened the commas in Schibsted Grotesk, found in the P8 polish pass).
 
 ---
 
@@ -727,7 +727,7 @@ Anatomy (top to bottom):
 | 1 | Poster | Aspect 16:10, top corners `radius-md`. `imageUrl` → `<img alt="" loading="lazy" decoding="async">` `object-fit: cover` (decorative; the name is the heading). Missing `imageUrl` or image `error` → category placeholder: category stock fill, category word in `display-md` Besley, category ink colour, bottom-left with 16px inset. |
 | 2 | Badges on poster | Top-left: category badge. Top-right: "Sold out" stamp when `seatsAvailable === 0`. |
 | 3 | Name | `<h2>` `title` (Besley 700), `line-clamp-2`, `ink` (page `h1` is the only heading above it) |
-| 4 | When | `CalendarDays` 16 + `formatDateTime(startsAt)`, `body-sm`, `ink-muted`, tabular |
+| 4 | When | `CalendarDays` 16 + `formatDateTime(startsAt)`, `body-sm`, `ink-muted`, proportional figures |
 | 5 | Where | `MapPin` 16 + venue, `body-sm`, `ink-muted`, single line `truncate` with `title` attribute holding the full venue |
 | 6 | Perforation | Section 12 |
 | 7 | Stub row 1 | Price `data` (`formatPrice(ticketPriceCents)`) left; event code `data-sm` `ink-muted` right |
@@ -771,7 +771,7 @@ On close, the component explicitly focuses the invoking control (for example the
 
 `<table>` with `<caption class="sr-only">Events, including past events</caption>` and explicit table roles so semantics survive the stacked layout ([RESPONSIVE-AND-ACCESSIBILITY.md §2.4](./RESPONSIVE-AND-ACCESSIBILITY.md#24-admin-table-on-mobile)). Below `md` rows render as stacked blocks (label left, value right via `data-label`); from `md` it is a normal table (Category column hidden at `md`).
 
-Columns: Name / Code (`<th scope="row">`; name `body` weight 600, code beneath in `data-sm`), Starts (`formatDateTime`, tabular), Category (badge), Price (`data`, right-aligned), Seats ("{seatsAvailable} / {capacity}", `data-sm`, right-aligned), Status (badge: "Started", "Sold out" or "Upcoming", 13.9), Actions (ghost `sm` buttons with icon + visible text: `Pencil` Edit, `Armchair` Add seats, `Trash2` Delete; accessible names include the event name, e.g. "Edit Arijit Live"). Header row: `bg-sunken`, `label` style, `ink`. Rows: 52px min height, `border-hairline` bottom. Sort fixed `startsAt` ascending (API).
+Columns: Name / Code (`<th scope="row">`; name `body` weight 600, code beneath in `data-sm`), Starts (`formatDateTime`, proportional figures), Category (badge), Price (`data`, right-aligned), Seats ("{seatsAvailable} / {capacity}", `data-sm`, right-aligned), Status (badge: "Started", "Sold out" or "Upcoming", 13.9), Actions (ghost `sm` buttons with icon + visible text: `Pencil` Edit, `Armchair` Add seats, `Trash2` Delete; accessible names include the event name, e.g. "Edit Arijit Live"). Header row: `bg-sunken`, `label` style, `ink`. Rows: 52px min height, `border-hairline` bottom. Sort fixed `startsAt` ascending (API).
 
 | State | Style / behaviour |
 |---|---|
