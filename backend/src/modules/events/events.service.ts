@@ -134,10 +134,15 @@ export function updateEvent(id: string, input: UpdateEventInput): Promise<Event>
 export function addSeats(id: string, { seats }: AddSeatsInput): Promise<Event> {
   return prisma.$transaction(async (tx) => {
     const now = await dbNow(tx);
-    await tx.event.updateMany({
+    const { count } = await tx.event.updateMany({
       where: { id, deletedAt: null, startsAt: { gt: now } },
       data: { capacity: { increment: seats }, seatsAvailable: { increment: seats } },
     });
+    if (count === 0) {
+      // Nothing matched: diagnose in check order 404 → 409 EVENT_STARTED.
+      const event = await loadVisibleEventOr404(tx, id);
+      if (event.startsAt <= now) throw eventStarted();
+    }
     return tx.event.findUniqueOrThrow({ where: { id } });
   });
 }
