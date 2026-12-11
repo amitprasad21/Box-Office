@@ -286,6 +286,8 @@ describe('renderReport', () => {
     const md = renderReport(input);
     assert.doesNotMatch(md, /\d+\.\d\d%/);
     assert.doesNotMatch(md, /\d+\.\d\d s/);
+    assert.doesNotMatch(md, /## Failed tests\s+None\./);
+    assert.match(md, /## Failed tests\s+No suite was run\./);
   });
 });
 
