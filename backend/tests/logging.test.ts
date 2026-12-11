@@ -86,6 +86,19 @@ describe('request and error logging (SEC-13, SEC-14)', () => {
     });
   });
 
+  it('logs the path without the query string (SEC-14)', async () => {
+    const user = await createUser();
+    const { log, parsed } = capturingLogger();
+    const res = await request(createApp({ logger: log }))
+      .get('/api/events/search?name=private-term')
+      .set('Authorization', `Bearer ${tokenFor(user)}`);
+    expect(res.status).toBe(200);
+
+    const requestLine = parsed().find((entry) => entry.res !== undefined);
+    expect(requestLine).toMatchObject({ req: { method: 'GET', url: '/api/events/search' } });
+    expect(JSON.stringify(parsed())).not.toContain('private-term');
+  });
+
   it('logs the stack of a 500 server-side but never returns it', async () => {
     vi.spyOn(prisma.user, 'findUnique').mockRejectedValueOnce(new Error('db exploded xyz'));
     const { log, lines, parsed } = capturingLogger();
