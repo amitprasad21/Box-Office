@@ -30,44 +30,44 @@ Related: [DEVELOPMENT-WORKFLOW.md](./DEVELOPMENT-WORKFLOW.md), [DEPLOYMENT-GUIDE
 
 Root `README.md` (DEL-02):
 
-- [ ] **Project explanation**: what the system does, roles (user, admin), feature list mapped to the PDF, tech stack, architecture summary with a link to [SYSTEM-ARCHITECTURE.md](../02-architecture/SYSTEM-ARCHITECTURE.md).
-- [ ] **Local setup, backend**: prerequisites, `docker compose up -d`, `backend/.env` from `.env.example`, install, migrate, seed (admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`), `npm run dev`, health URL. Matches [DEPLOYMENT-GUIDE.md §4](./DEPLOYMENT-GUIDE.md#4-local-setup-step-by-step).
-- [ ] **Local setup, frontend**: `frontend/.env` (`VITE_API_URL`, empty in dev, DEC-060), install, `npm run dev`, URL (http://localhost:5173; API on 4000).
+- [x] **Project explanation**: what the system does, roles (user, admin), feature list mapped to the PDF, tech stack, architecture summary with a link to [SYSTEM-ARCHITECTURE.md](../02-architecture/SYSTEM-ARCHITECTURE.md).
+- [x] **Local setup, backend**: prerequisites, `docker compose up -d`, `backend/.env` from `.env.example`, install, migrate, seed (admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`), `npm run dev`, health URL. Matches [DEPLOYMENT-GUIDE.md §4](./DEPLOYMENT-GUIDE.md#4-local-setup-step-by-step).
+- [x] **Local setup, frontend**: `frontend/.env` (`VITE_API_URL`, empty in dev, DEC-060), install, `npm run dev`, URL (http://localhost:5173; API on 4000).
 - [ ] **Test environment**: `backend/.env.test` with its own `DATABASE_URL` for the test database (DEC-060); E2E runs against that database, reset and seeded in Playwright global setup.
-- [ ] **Running tests**: backend, frontend, E2E, coverage, how to regenerate the test report.
+- [x] **Running tests**: backend, frontend, E2E, coverage, how to regenerate the test report.
 - [ ] Setup was **followed literally on a fresh clone** (or from the bundle) in a new folder, with a new Docker volume, and worked without undocumented steps.
 - [ ] **Screenshots** embedded (stored in `docs/screenshots/` (DEC-062)), taken from the real running app, no mock-ups:
-  - [ ] `/login`: login form (poster layout)
+  - [x] `/login`: login form (poster layout)
   - [ ] `/login`: register mode, with a field validation error
-  - [ ] `/events`: card grid with filter bar
+  - [x] `/events`: card grid with filter bar
   - [ ] `/events`: filters applied (search results)
   - [ ] `/events`: a card with Book disabled, "Sold out" and/or "Started"
-  - [ ] `/events`: booking dialog with ticket stepper and live total
-  - [ ] `/events`: booking success state (ticket stub)
-  - [ ] `/bookings`: My Bookings with a Cancel button on an eligible booking and cancelled/started bookings without it
+  - [x] `/events`: booking dialog with ticket stepper and live total
+  - [x] `/events`: booking success state (ticket stub)
+  - [x] `/bookings`: My Bookings with a Cancel button on an eligible booking and cancelled/started bookings without it
   - [ ] `/bookings`: cancel confirmation
-  - [ ] `/admin/events`: table including past events
+  - [x] `/admin/events`: table including past events
   - [ ] `/admin/events`: create/edit event dialog
   - [ ] `/admin/events`: add-seats dialog
   - [ ] `/admin/events`: delete confirmation
   - [ ] At least one empty state and one loading skeleton
-  - [ ] One mobile-width view (responsive, REQ-23)
-- [ ] **"My AI Usage"** section exists with exactly that title (REQ-28):
-  - [ ] Which tools: Claude Code with Claude Opus 5.5, its subagents, and the skills actually used (Impeccable, transitions.dev, Playwright CLI); also states which were not used and why (design-extract, GSAP, React Bits, ECC; Ponytail as a principle).
+  - [x] One mobile-width view (responsive, REQ-23)
+- [x] **"My AI Usage"** section exists with exactly that title (REQ-28):
+  - [x] Which tools: Claude Code with Claude Opus 5.5, its subagents, and the skills actually used (Impeccable, transitions.dev, Playwright CLI); also states which were not used and why (design-extract, GSAP, React Bits, ECC; Ponytail as a principle).
   - [ ] How they were used: concrete examples per phase, citing commits, written from the AI-usage journal ([DEVELOPMENT-WORKFLOW.md §7.4](./DEVELOPMENT-WORKFLOW.md#74-running-ai-usage-journal)).
   - [ ] Reflection on how AI affected the workflow: benefits, mistakes caught, review habits, what would change. Written in the developer's own words.
-  - [ ] Points to `prompts/` and explains the co-author trailer convention.
-- [ ] Links to `docs/TEST-REPORT.md` and `prompts/`.
-- [ ] No real credentials in the README (placeholders only).
+  - [x] Points to `prompts/` and explains the co-author trailer convention.
+- [x] Links to `docs/TEST-REPORT.md` and `prompts/`.
+- [x] No real credentials in the README (placeholders only).
 
 ## 2. Test report and TDD
 
-- [ ] `docs/TEST-REPORT.md` exists (DEL-03, DEC-044).
+- [x] `docs/TEST-REPORT.md` exists (DEL-03, DEC-044).
 - [ ] It was **generated by `scripts/generate-test-report.mjs` (DEC-062) from a real run**, not edited by hand: regenerate it now and confirm `git diff docs/TEST-REPORT.md` shows only the date, commit hash and durations changing.
 - [ ] Report commit hash equals (or is the parent of) the final code commit.
-- [ ] It shows totals for backend, frontend and E2E suites; **zero failures** in the final run.
-- [ ] Coverage table present; backend services and middleware line coverage compared with the ≥ 90% guide (DEC-044). If below, the README says so honestly.
-- [ ] The concurrency tests (20 parallel bookings vs 5 seats) appear in the report by name.
+- [x] It shows totals for backend, frontend and E2E suites; **zero failures** in the final run.
+- [x] Coverage table present; backend services and middleware line coverage compared with the ≥ 90% guide (DEC-044). If below, the README says so honestly.
+- [x] The concurrency tests (20 parallel bookings vs 5 seats) appear in the report by name.
 - [ ] Every business rule (BR-01..BR-05, and BR-06 onward in [BUSINESS-RULES.md](../03-backend/BUSINESS-RULES.md), DEC-062) has at least one named test ([TEST-CASE-MATRIX.md](../05-quality/TEST-CASE-MATRIX.md)).
 
 ## 3. Git history
@@ -110,16 +110,16 @@ done
 #    expected: no output
 ```
 
-- [ ] Check 1: every listed commit was genuinely made without AI.
-- [ ] Check 2: exactly one trailer value, spelled `Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>` (PDF casing, DEC-062); no Claude Code default attribution lines with other casing or text.
+- [x] Check 1: every listed commit was genuinely made without AI.
+- [x] Check 2: exactly one trailer value, spelled `Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>` (PDF casing, DEC-062); no Claude Code default attribution lines with other casing or text.
 - [ ] Commits were made with `git commit --cleanup=verbatim -F <file>` (DEC-062), by Claude Code at the developer's instruction or by the developer.
-- [ ] Check 3: no output.
+- [x] Check 3: no output.
 
 ## 4. Prompts folder
 
 DEL-04, DEC-051. Procedure in [DEVELOPMENT-WORKFLOW.md §9](./DEVELOPMENT-WORKFLOW.md#9-prompts-folder-procedure-del-04-dec-051).
 
-- [ ] `prompts/` is at the repository root and committed.
+- [x] `prompts/` is at the repository root and committed.
 - [ ] Every Claude Code session used on this assessment is present, **including the discovery and documentation session** and every later session, each with all of its subagent transcripts.
 - [ ] The final session was closed before its transcript was copied ([DEVELOPMENT-WORKFLOW.md §9.8](./DEVELOPMENT-WORKFLOW.md#98-the-last-session)).
 - [ ] Session count matches the source folder(s) in every Claude profile used:
@@ -157,7 +157,7 @@ git ls-files | grep -E '\.bundle$'
 ```
 
 - [ ] All four commands print nothing (the `postgres` local-only default in `docker-compose.yml` uses `${...:-postgres}` and is intentionally not matched).
-- [ ] `backend/.env.example` and `frontend/.env.example` contain placeholders only; `backend/.env.test` is git-ignored and not tracked.
+- [x] `backend/.env.example` and `frontend/.env.example` contain placeholders only; `backend/.env.test` is git-ignored and not tracked.
 - [ ] If a secret was ever committed: rotate it, and treat the history as compromised (rewriting history would destroy TDD evidence; decide with care before submitting).
 
 ## 6. Fresh repository and originality
@@ -172,8 +172,8 @@ git rev-list --max-parents=0 HEAD
 git log --reverse --date=iso --format='%h | author %ad | committer %cd | %s' | head -n 1
 ```
 
-- [ ] One root commit; it is the `docs:` commit with the approved documentation (DEC-049).
-- [ ] Its author and committer dates are after the date the assessment was received (received 2026-12-11, DEC-065).
+- [x] One root commit; it is the `docs:` commit with the approved documentation (DEC-049).
+- [x] Its author and committer dates are after the date the assessment was received (received 2026-12-11, DEC-065).
 - [ ] No commit dates were overridden (author date equals committer date for all commits, apart from amended-before-push cases):
   ```bash
   git log --format='%h %ad %cd' --date=unix | awk '$2!=$3'
@@ -225,7 +225,7 @@ DEL-05, DEC-066 (deploy on Render + Vercel).
 
 REQ-25, DEC-046..DEC-048.
 
-- [ ] `npm run lint` and `npm run typecheck` pass in `backend/` and `frontend/`.
+- [x] `npm run lint` and `npm run typecheck` pass in `backend/` and `frontend/`.
 - [ ] Layering is routes → controllers → services → Prisma client; no business logic in routes or controllers.
 - [ ] Comments explain why, not what; no commented-out code, no leftover `console.log`.
 - [ ] API matches [API-SPECIFICATION.md](../03-backend/API-SPECIFICATION.md): endpoints, status codes, error codes.
