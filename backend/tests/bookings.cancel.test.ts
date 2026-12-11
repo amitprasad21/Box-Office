@@ -252,3 +252,45 @@ describe('POST /api/bookings/:id/cancel: already cancelled (BR-05)', () => {
     expect(await seatsOf(event)).toBe(3);
   });
 });
+
+describe('POST /api/bookings/:id/cancel: started events (BR-05, DEC-018)', () => {
+  it('TC-API-CAN-05: cannot cancel after the event starts; seats unchanged', async () => {
+    const alice = await createUser();
+    const event = await createUpcomingEvent({ capacity: 5 });
+    const booking = await book(alice, event, 2);
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { startsAt: new Date(Date.now() - 1000) },
+    });
+
+    expectError(await cancel(alice, booking.id), 409, 'EVENT_STARTED');
+
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(row.status).toBe('CONFIRMED');
+    expect(row.cancelledAt).toBeNull();
+    expect(await seatsOf(event)).toBe(3);
+    await expectInventoryInvariant(event.id);
+  });
+
+  it('TC-API-CAN-09: a confirmed booking of an event deleted after it started → EVENT_STARTED', async () => {
+    const alice = await createUser();
+    const event = await insertStartedEvent({ capacity: 5, seatsAvailable: 4 });
+    const booking = await prisma.booking.create({
+      data: {
+        userId: alice.id,
+        eventId: event.id,
+        tickets: 1,
+        unitPriceCents: event.ticketPriceCents,
+        totalPriceCents: BigInt(event.ticketPriceCents),
+      },
+    });
+    // Deleting a started event keeps its bookings CONFIRMED (DEC-057).
+    await prisma.event.update({ where: { id: event.id }, data: { deletedAt: new Date() } });
+
+    expectError(await cancel(alice, booking.id), 409, 'EVENT_STARTED');
+
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(row.status).toBe('CONFIRMED');
+    expect(await seatsOf(event)).toBe(4);
+  });
+});
