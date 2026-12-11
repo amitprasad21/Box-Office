@@ -10,7 +10,8 @@ import {
 import { LoaderCircle } from 'lucide-react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+/** `icon` is a square 44 px button for icon-only controls (give it an aria-label). */
+export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -47,9 +48,10 @@ const sizes: Record<ButtonSize, string> = {
   sm: 'h-8 px-3 text-label',
   md: 'h-10 px-4 text-label',
   lg: 'h-12 px-5 text-body font-semibold',
+  icon: 'size-11',
 };
 
-const iconSize: Record<ButtonSize, number> = { sm: 16, md: 16, lg: 20 };
+const iconSize: Record<ButtonSize, number> = { sm: 16, md: 16, lg: 20, icon: 20 };
 
 /** One button vocabulary for every screen (DESIGN-SYSTEM §13.1). */
 export function Button({
