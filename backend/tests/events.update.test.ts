@@ -119,3 +119,21 @@ describe('PUT /api/events/:id: access and id (AC-ADM-01, BR-28)', () => {
     expect(detailFields(res)).toContain('id');
   });
 });
+
+describe('PUT /api/events/:id: strict body (BR-09, DEC-013)', () => {
+  it.each([
+    ['capacity', { capacity: 999 }],
+    ['seatsAvailable', { seatsAvailable: 1 }],
+    ['venue', { venue: undefined }],
+    ['note', { note: 'x' }],
+  ])(
+    'rejects a body with %s problems with 400 and leaves the event unchanged',
+    async (field, override) => {
+      const event = await createUpcomingEvent();
+      const res = await putAsAdmin(event.id, updateBody(event, override));
+      expectError(res, 400, 'VALIDATION_ERROR');
+      expect(detailFields(res)).toContain(field);
+      expect(await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).toEqual(event);
+    },
+  );
+});
