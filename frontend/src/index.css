@@ -10,13 +10,16 @@
   --color-*: initial;
 
   /* Fonts */
-  --font-display: 'Besley Variable', 'Besley', Georgia, 'Times New Roman', serif;
+  /* Besley and Red Hat Mono have no ₹ (U+20B9) glyph (checked in the browser at
+     T-P5.2); Schibsted Grotesk has one, so it is the per-glyph fallback (DEC-061, R5). */
+  --font-display:
+    'Besley Variable', 'Besley', 'Schibsted Grotesk Variable', Georgia, 'Times New Roman', serif;
   --font-sans:
     'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
   --font-mono:
-    'Red Hat Mono Variable', 'Red Hat Mono', ui-monospace, 'Cascadia Mono', Consolas,
-    'Liberation Mono', monospace;
+    'Red Hat Mono Variable', 'Red Hat Mono', 'Schibsted Grotesk Variable', ui-monospace,
+    'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
 
   /* Neutrals */
   --color-paper: #f7f4ee;
