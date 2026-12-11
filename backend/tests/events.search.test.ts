@@ -44,3 +44,27 @@ describe('GET /api/events/search: venue and category (BR-15)', () => {
     expect(await searchNames('?category=SPORTS')).toEqual(['Match']);
   });
 });
+
+describe('GET /api/events/search: date and price ranges (BR-15)', () => {
+  it('includes events exactly at from and to and excludes those just outside', async () => {
+    const t = await hoursFromNow(2);
+    const at = (ms: number) => new Date(t.getTime() + ms);
+    const day = 24 * HOUR_MS;
+    await createUpcomingEvent({ name: 'before', startsAt: at(-1) });
+    await createUpcomingEvent({ name: 'at from', startsAt: at(0) });
+    await createUpcomingEvent({ name: 'at to', startsAt: at(day) });
+    await createUpcomingEvent({ name: 'after', startsAt: at(day + 1) });
+    const query = `?from=${t.toISOString()}&to=${at(day).toISOString()}`;
+    expect(await searchNames(query)).toEqual(['at from', 'at to']);
+  });
+
+  it('includes prices exactly at minPriceCents and maxPriceCents', async () => {
+    for (const price of [49_999, 50_000, 100_000, 100_001]) {
+      await createUpcomingEvent({ name: `p${price}`, ticketPriceCents: price });
+    }
+    expect(await searchNames('?minPriceCents=50000&maxPriceCents=100000')).toEqual([
+      'p100000',
+      'p50000',
+    ]);
+  });
+});
