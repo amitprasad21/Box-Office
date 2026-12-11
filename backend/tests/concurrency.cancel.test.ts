@@ -4,7 +4,7 @@ import type { User } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
 import { errorOf } from './helpers/expectError.js';
-import { authHeader, createUpcomingEvent, createUser } from './helpers/factories.js';
+import { authHeader, createAdmin, createUpcomingEvent, createUser } from './helpers/factories.js';
 import { expectInventoryInvariant } from './helpers/invariant.js';
 
 const ITERATIONS = 5; // fresh event each time (DEC-045)
@@ -83,6 +83,36 @@ describe('concurrency: cancellation (BR-05, DEC-018, DEC-056)', () => {
       expect(booked).toBeLessThanOrEqual(3);
       const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
       expect(row.seatsAvailable).toBe(3 - booked);
+      await expectInventoryInvariant(event.id);
+    }
+  }, 60_000);
+});
+
+describe('concurrency: cancel racing delete (BR-05, BR-13, DEC-056)', () => {
+  it('TC-CONC-CAN-02: a cancel and a DELETE in parallel never deadlock', async () => {
+    for (let i = 0; i < 10; i++) {
+      const alice = await createUser();
+      const admin = await createAdmin();
+      const event = await createUpcomingEvent({ capacity: 10 });
+      const bookingId = await book(alice, event.id, 2); // seats 8
+      const app = createApp();
+
+      const [cancelOutcome, deleteOutcome] = (
+        await Promise.all([
+          request(app).post(`/api/bookings/${bookingId}/cancel`).set(authHeader(alice)),
+          request(app).delete(`/api/events/${event.id}`).set(authHeader(admin)),
+        ])
+      ).map(outcome);
+
+      expect(deleteOutcome).toBe('204');
+      expect(['200', '409 ALREADY_CANCELLED']).toContain(cancelOutcome);
+      const booking = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
+      expect(booking.status).toBe('CANCELLED');
+      const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+      expect(row.seatsAvailable).toBe(cancelOutcome === '200' ? 10 : 8);
+      expect(
+        await prisma.booking.count({ where: { eventId: event.id, status: 'CONFIRMED' } }),
+      ).toBe(0);
       await expectInventoryInvariant(event.id);
     }
   }, 60_000);

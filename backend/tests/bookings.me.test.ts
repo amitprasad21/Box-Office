@@ -4,7 +4,7 @@ import type { Booking, Event, User } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
 import { expectError } from './helpers/expectError.js';
-import { authHeader, createUpcomingEvent, createUser } from './helpers/factories.js';
+import { authHeader, createAdmin, createUpcomingEvent, createUser } from './helpers/factories.js';
 
 interface BookingItem {
   id: string;
@@ -120,11 +120,9 @@ describe('GET /api/bookings/me (REQ-13, BR-25)', () => {
   it('TC-API-MYB-04: a booking of a soft-deleted event is included with isDeleted true', async () => {
     const alice = await createUser();
     const event = await createUpcomingEvent();
-    const booking = await insertBooking(alice, event, {
-      status: 'CANCELLED',
-      cancelledAt: new Date(),
-    });
-    await prisma.event.update({ where: { id: event.id }, data: { deletedAt: new Date() } });
+    const booking = await insertBooking(alice, event);
+    const admin = await createAdmin();
+    await request(createApp()).delete(`/api/events/${event.id}`).set(authHeader(admin)).expect(204); // cancels the confirmed booking (BR-13)
 
     const items = itemsOf(await listMine(alice));
 
@@ -188,8 +186,19 @@ describe('GET /api/bookings/me (REQ-13, BR-25)', () => {
       .set(authHeader(alice))
       .send({ tickets: 2 })
       .expect(201);
-    // The price changes through Prisma until the admin PUT endpoint is merged.
-    await prisma.event.update({ where: { id: event.id }, data: { ticketPriceCents: 75_000 } });
+    const admin = await createAdmin();
+    await request(app)
+      .put(`/api/events/${event.id}`)
+      .set(authHeader(admin))
+      .send({
+        code: event.code,
+        name: event.name,
+        venue: event.venue,
+        category: event.category,
+        startsAt: event.startsAt.toISOString(),
+        ticketPriceCents: 75_000,
+      })
+      .expect(200);
 
     const second = await request(app)
       .post(`/api/events/${event.id}/book`)

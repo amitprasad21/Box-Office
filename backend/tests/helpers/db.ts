@@ -6,8 +6,4 @@ export async function truncateAll(): Promise<void> {
 }
 
 /** The database clock, the same source the services use (DEC-056). */
-export async function dbNow(): Promise<Date> {
-  const [row] = await prisma.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
-  if (!row) throw new Error('SELECT now() returned no row');
-  return row.now;
-}
+export { dbNow } from '../../src/db/dbNow.js';

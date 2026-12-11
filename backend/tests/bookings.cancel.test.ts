@@ -38,6 +38,11 @@ function cancel(user: Pick<User, 'id'>, bookingId: string) {
   return request(createApp()).post(`/api/bookings/${bookingId}/cancel`).set(authHeader(user));
 }
 
+async function deleteEvent(event: Pick<Event, 'id'>) {
+  const admin = await createAdmin();
+  return request(createApp()).delete(`/api/events/${event.id}`).set(authHeader(admin));
+}
+
 async function seatsOf(event: Pick<Event, 'id'>): Promise<number> {
   const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
   return row.seatsAvailable;
@@ -240,13 +245,7 @@ describe('POST /api/bookings/:id/cancel: already cancelled (BR-05)', () => {
     const alice = await createUser();
     const event = await createUpcomingEvent({ capacity: 5 });
     const booking = await book(alice, event, 2);
-    // What DELETE /api/events/:id does to an upcoming event, applied through Prisma (BR-13).
-    const now = new Date();
-    await prisma.event.update({ where: { id: event.id }, data: { deletedAt: now } });
-    await prisma.booking.update({
-      where: { id: booking.id },
-      data: { status: 'CANCELLED', cancelledAt: now },
-    });
+    expect((await deleteEvent(event)).status).toBe(204); // cancels its confirmed bookings (BR-13)
 
     expectError(await cancel(alice, booking.id), 409, 'ALREADY_CANCELLED');
     expect(await seatsOf(event)).toBe(3);
@@ -285,7 +284,7 @@ describe('POST /api/bookings/:id/cancel: started events (BR-05, DEC-018)', () =>
       },
     });
     // Deleting a started event keeps its bookings CONFIRMED (DEC-057).
-    await prisma.event.update({ where: { id: event.id }, data: { deletedAt: new Date() } });
+    expect((await deleteEvent(event)).status).toBe(204);
 
     expectError(await cancel(alice, booking.id), 409, 'EVENT_STARTED');
 

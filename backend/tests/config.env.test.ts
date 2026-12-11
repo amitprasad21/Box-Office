@@ -42,6 +42,15 @@ describe('parseEnv', () => {
     expect(errorOf(() => parseEnv(rest)).message).toMatch(/FRONTEND_ORIGIN/);
   });
 
+  it('strips trailing slashes from FRONTEND_ORIGIN so it matches the browser Origin', () => {
+    expect(
+      parseEnv({ ...valid, FRONTEND_ORIGIN: 'https://box-office.example.com/' }).FRONTEND_ORIGIN,
+    ).toBe('https://box-office.example.com');
+    expect(parseEnv({ ...valid, FRONTEND_ORIGIN: 'http://localhost:5173//' }).FRONTEND_ORIGIN).toBe(
+      'http://localhost:5173',
+    );
+  });
+
   it('names the variable but never its value in the error message', () => {
     const secret = 'short-secret-value-xyz';
     const error = errorOf(() =>

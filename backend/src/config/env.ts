@@ -23,7 +23,10 @@ const schema = z.object({
   JWT_SECRET: z
     .string({ error: 'is required' })
     .min(32, { error: 'must be at least 32 characters' }),
-  FRONTEND_ORIGIN: z.url({ error: 'is required and must be a URL' }),
+  // Trailing slashes stripped so the value equals the browser's Origin header (CORS).
+  FRONTEND_ORIGIN: z
+    .url({ error: 'is required and must be a URL' })
+    .transform((value) => value.replace(/\/+$/, '')),
   // Express `trust proxy` hop count; empty or absent means off (DEC-060).
   TRUST_PROXY: z
     .string()

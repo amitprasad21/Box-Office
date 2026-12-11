@@ -39,6 +39,22 @@ describe('logger configuration (DEC-047, SEC-14)', () => {
     expect(line.match(/\[Redacted\]/g)).toHaveLength(5);
   });
 
+  it('redacts deeper password and token fields and any passwordHash', () => {
+    const { log, lines } = capturingLogger();
+    log.info(
+      {
+        passwordHash: 'top-level-hash',
+        user: { passwordHash: 'nested-hash' },
+        req: { body: { password: 'deep-secret', token: 'deep-token' } },
+        err: { meta: { user: { passwordHash: 'deepest-hash' } } },
+      },
+      'probe',
+    );
+    const line = lines.join('');
+    expect(line).not.toMatch(/top-level-hash|nested-hash|deep-secret|deep-token|deepest-hash/);
+    expect(line.match(/\[Redacted\]/g)).toHaveLength(5);
+  });
+
   it('is silent in the test environment', () => {
     expect(logger.level).toBe('silent');
   });
@@ -68,6 +84,19 @@ describe('request and error logging (SEC-13, SEC-14)', () => {
       req: { method: 'POST', url: '/api/auth/login' },
       res: { statusCode: 401 },
     });
+  });
+
+  it('logs the path without the query string (SEC-14)', async () => {
+    const user = await createUser();
+    const { log, parsed } = capturingLogger();
+    const res = await request(createApp({ logger: log }))
+      .get('/api/events/search?name=private-term')
+      .set('Authorization', `Bearer ${tokenFor(user)}`);
+    expect(res.status).toBe(200);
+
+    const requestLine = parsed().find((entry) => entry.res !== undefined);
+    expect(requestLine).toMatchObject({ req: { method: 'GET', url: '/api/events/search' } });
+    expect(JSON.stringify(parsed())).not.toContain('private-term');
   });
 
   it('logs the stack of a 500 server-side but never returns it', async () => {

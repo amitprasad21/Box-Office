@@ -57,6 +57,22 @@ describe('GET /api/events: pagination (BR-26, DEC-024, DEC-058)', () => {
     for (let i = 1; i <= 13; i++) await createUpcomingEvent({ startsAt: await hoursFromNow(i) });
   }
 
+  it('breaks startsAt ties by id so pages never repeat or skip an event', async () => {
+    const startsAt = await hoursFromNow(2);
+    const created = [];
+    for (let i = 0; i < 13; i++) created.push(await createUpcomingEvent({ startsAt }));
+    const user = await createUser();
+    const app = createApp();
+    const idsOf = async (query: string) =>
+      (
+        (await request(app).get(`/api/events${query}`).set(authHeader(user))).body as EventPage
+      ).items.map((item) => item.id);
+
+    const paged = [...(await idsOf('')), ...(await idsOf('?page=2'))];
+
+    expect(paged).toEqual(created.map((event) => event.id).sort());
+  });
+
   it('pages with the defaults, page=2 and a page beyond the end', async () => {
     await thirteenEvents();
     const user = await createUser();
@@ -115,6 +131,11 @@ describe('GET /api/events?includePast (admin only, DEC-058)', () => {
 
   it('returns 403 for a USER with includePast=true', async () => {
     expectError(await listAsUser('?includePast=true'), 403, 'FORBIDDEN');
+  });
+
+  it('returns 403, not 400, for a USER who repeats includePast=true', async () => {
+    expectError(await listAsUser('?includePast=true&includePast=true'), 403, 'FORBIDDEN');
+    expectError(await listAsUser('?includePast=false&includePast=true'), 403, 'FORBIDDEN');
   });
 
   it('returns 403, not 400, for a USER with includePast=true and an invalid pageSize', async () => {

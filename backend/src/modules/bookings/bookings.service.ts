@@ -1,13 +1,7 @@
 import type { Prisma } from '@prisma/client';
+import { dbNow } from '../../db/dbNow.js';
 import { prisma } from '../../db/prisma.js';
 import { conflict, forbidden, notFound, type AppError } from '../../errors/AppError.js';
-
-/** The database clock, read once per transaction (DEC-056). */
-async function dbNow(tx: Prisma.TransactionClient): Promise<Date> {
-  const [row] = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
-  if (!row) throw new Error('SELECT now() returned no row');
-  return row.now;
-}
 
 const eventSummarySelect = {
   id: true,
