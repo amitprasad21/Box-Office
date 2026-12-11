@@ -151,7 +151,9 @@ export function renderReport({ generatedAt, commit, cleanTree, nodeVersion, suit
 
   out.push('## Failed tests', '');
   const failures = suites.flatMap(({ name, result }) => (result?.failures ?? []).map((f) => ({ suite: name, ...f })));
-  if (failures.length === 0) {
+  if (suites.every(({ result }) => !result)) {
+    out.push('No suite was run.', '');
+  } else if (failures.length === 0) {
     out.push('None.', '');
   } else {
     out.push('| Suite | File | Test | Message |', '|---|---|---|---|');
