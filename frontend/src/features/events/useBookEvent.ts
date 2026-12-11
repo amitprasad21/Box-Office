@@ -10,6 +10,10 @@ export function useBookEvent(eventId: string) {
   return useMutation({
     mutationFn: (tickets: number) =>
       apiRequest<Booking>(`/events/${eventId}/book`, { method: 'POST', body: { tickets } }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['events'] });
+      void queryClient.invalidateQueries({ queryKey: ['bookings', 'me'] });
+    },
     onError: (error) => {
       if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
         void queryClient.invalidateQueries({ queryKey: ['events'] });

@@ -1,10 +1,11 @@
-import { useId, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { Minus, Plus } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useNavigate } from 'react-router';
+import { Check, Minus, Plus } from 'lucide-react';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { FieldError, controlClass } from '../../components/ui/field';
-import { ApiError, fieldErrors, type ApiErrorCode, type Event } from '../../lib/api';
+import { ApiError, fieldErrors, type ApiErrorCode, type Booking, type Event } from '../../lib/api';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatCount, formatDateTime, formatPrice } from '../../lib/format';
 import { useBookEvent } from './useBookEvent';
@@ -58,7 +59,10 @@ export function BookingDialog({ event, open, onClose, returnFocusRef }: BookingD
   const [value, setValue] = useState('1');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [booked, setBooked] = useState<Booking | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const navigate = useNavigate();
   const inputId = useId();
   const mutation = useBookEvent(event.id);
   const pending = mutation.isPending;
@@ -99,6 +103,7 @@ export function BookingDialog({ event, open, onClose, returnFocusRef }: BookingD
     }
     setFailure(null);
     mutation.mutate(tickets as number, {
+      onSuccess: setBooked,
       onError: (err) => {
         const detail = fieldErrors(err).tickets;
         if (detail) {
@@ -108,6 +113,40 @@ export function BookingDialog({ event, open, onClose, returnFocusRef }: BookingD
         setFailure(toFailure(err));
       },
     });
+  }
+
+  // The success heading takes focus so screen readers announce it (§4.6).
+  useEffect(() => {
+    if (booked) titleRef.current?.focus();
+  }, [booked]);
+
+  if (booked) {
+    return (
+      <Dialog
+        open={open}
+        onClose={onClose}
+        title="You're booked"
+        titleRef={titleRef}
+        size="md"
+        returnFocusRef={returnFocusRef}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                onClose();
+                navigate('/bookings');
+              }}
+            >
+              View my bookings
+            </Button>
+            <Button onClick={onClose}>Done</Button>
+          </>
+        }
+      >
+        <BookingSuccess booking={booked} />
+      </Dialog>
+    );
   }
 
   const formId = `${inputId}-form`;
@@ -208,5 +247,36 @@ export function BookingDialog({ event, open, onClose, returnFocusRef }: BookingD
         <Alert>{failure?.message}</Alert>
       </div>
     </Dialog>
+  );
+}
+
+/** Success ticket stub; every value comes from the 201 response (BR-04, DEC-033). */
+function BookingSuccess({ booking }: { booking: Booking }) {
+  const { tickets, totalPriceCents, createdAt, event } = booking;
+  return (
+    <div className="ticket-wrap">
+      <div className="ticket ticket--v flex flex-col bg-sunken [--stub-size:6.5rem]">
+        <div className="flex flex-col items-start gap-2 p-4 pb-6">
+          <Check size={48} strokeWidth={2} aria-hidden="true" className="text-success" />
+          <p className="text-body font-semibold text-ink">
+            {formatCount(tickets)} {tickets === 1 ? 'ticket' : 'tickets'} · {event.name}
+          </p>
+          <p className="text-body-sm text-ink-muted tabular">
+            {formatDateTime(event.startsAt)} · {event.venue}
+          </p>
+        </div>
+        <div aria-hidden="true" className="ticket__perforation" />
+        <div className="flex h-(--stub-size) flex-col justify-center gap-1 px-4 py-3">
+          <p className="flex items-baseline justify-between gap-4">
+            <span className="text-label text-ink">Total</span>
+            <span className="font-mono text-data-lg text-ink">{formatPrice(totalPriceCents)}</span>
+          </p>
+          <p className="flex items-baseline justify-between gap-4 text-body-sm text-ink-muted">
+            <span className="tabular">Booked on {formatDateTime(createdAt)}</span>
+            <span className="font-mono text-data-sm">{event.code}</span>
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -260,6 +260,6 @@ describe('BookingDialog: success state (T-P6.8)', () => {
 
     await waitFor(() => expect(card.getByRole('button', { name: 'Book' })).toHaveFocus());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(card.getByText('2 of 500 seats left')).toBeInTheDocument();
+    expect(card.getByText('Only 2 seats left')).toBeInTheDocument();
   });
 });
