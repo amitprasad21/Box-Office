@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatCount, formatPrice } from './format';
+import {
+  formatCount,
+  formatDateTime,
+  formatPrice,
+  localDayEndIso,
+  localDayStartIso,
+  toDateTimeLocal,
+} from './format';
 
 describe('formatPrice (TC-UNIT-UI-03)', () => {
   it('formats paise as INR with two decimals', () => {
@@ -28,5 +35,40 @@ describe('formatCount', () => {
   it('formats counts with Indian digit grouping', () => {
     expect(formatCount(100000)).toBe('1,00,000');
     expect(formatCount(34)).toBe('34');
+  });
+});
+
+// Vitest runs with TZ=Asia/Kolkata (vitest.config.ts).
+describe('formatDateTime (TC-UNIT-UI-06)', () => {
+  it('formats in the local zone with the zone abbreviation (en-IN)', () => {
+    // ICU versions differ on the comma after the month; the content is what matters.
+    expect(formatDateTime('2027-03-14T14:00:00.000Z', 'en-IN')).toMatch(
+      /^Sun, 14 Mar,? 2027, 7:30\spm IST$/,
+    );
+  });
+
+  it('uses the browser locale by default and always names the zone', () => {
+    expect(formatDateTime('2027-03-14T14:00:00.000Z')).toMatch(/(IST|GMT\+5:30)$/);
+  });
+});
+
+describe('toDateTimeLocal', () => {
+  it('converts an ISO instant to a local datetime-local value (minute precision)', () => {
+    expect(toDateTimeLocal('2027-03-14T14:00:00.000Z')).toBe('2027-03-14T19:30');
+  });
+
+  it('round-trips through new Date(value).toISOString()', () => {
+    const iso = '2027-01-16T14:05:00.000Z';
+    expect(new Date(toDateTimeLocal(iso)).toISOString()).toBe(iso);
+  });
+});
+
+describe('local day bounds (TC-UNIT-UI-05, DEC-061)', () => {
+  it('converts the local start of a day to ISO UTC', () => {
+    expect(localDayStartIso('2027-03-14')).toBe('2027-03-13T18:30:00.000Z');
+  });
+
+  it('converts the local end of a day (23:59:59.999) to ISO UTC', () => {
+    expect(localDayEndIso('2027-03-14')).toBe('2027-03-14T18:29:59.999Z');
   });
 });
