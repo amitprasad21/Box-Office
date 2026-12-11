@@ -1,0 +1,12 @@
+{
+  "name": "box-office",
+  "private": true,
+  "description": "Root scripts only; the apps live in backend/ and frontend/ with their own dependencies.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test:report": "(npm --prefix backend run test:report || echo Backend tests failed) && (npm --prefix frontend run test:report || echo Frontend tests failed) && (npm --prefix frontend run e2e || echo E2E tests failed) && node scripts/generate-test-report.mjs",
+    "test:scripts": "node --test \"scripts/*.test.mjs\""
+  }
+}
