@@ -60,6 +60,14 @@ export async function listEvents({ includePast, ...paging }: ListEventsQuery): P
   return findPage(where, paging);
 }
 
+/**
+ * Prisma's contains becomes LIKE without escaping, so `%`, `_` and the escape character
+ * `\\` are backslash-escaped to match literally (DEC-058, Risk R2, proven by a test).
+ */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
 /** Search filters without paging. */
 export type SearchFilters = Omit<SearchEventsQuery, 'page' | 'pageSize'>;
 
@@ -69,8 +77,8 @@ export type SearchFilters = Omit<SearchEventsQuery, 'page' | 'pageSize'>;
  */
 export function buildSearchWhere(filters: SearchFilters, now: Date): Prisma.EventWhereInput {
   const where: Prisma.EventWhereInput = upcomingWhere(now);
-  if (filters.name) where.name = { contains: filters.name, mode: 'insensitive' };
-  if (filters.venue) where.venue = { contains: filters.venue, mode: 'insensitive' };
+  if (filters.name) where.name = { contains: escapeLike(filters.name), mode: 'insensitive' };
+  if (filters.venue) where.venue = { contains: escapeLike(filters.venue), mode: 'insensitive' };
   if (filters.category) where.category = filters.category;
   // A separate AND term so the date range never replaces startsAt > now.
   if (filters.from || filters.to) {
