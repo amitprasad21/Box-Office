@@ -36,7 +36,7 @@ export function upcomingWhere(now: Date): Prisma.EventWhereInput {
   return { deletedAt: null, startsAt: { gt: now } };
 }
 
-/** One page sorted by startsAt ascending, with the total over the same filter (DEC-024). */
+/** One page sorted by startsAt then id ascending, with the total over the same filter (DEC-024). */
 async function findPage(
   where: Prisma.EventWhereInput,
   { page, pageSize }: Pagination,
@@ -44,7 +44,7 @@ async function findPage(
   const [items, total] = await Promise.all([
     prisma.event.findMany({
       where,
-      orderBy: { startsAt: 'asc' },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }], // id breaks ties so pages are stable
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
