@@ -79,7 +79,13 @@ export const paginationShape = {
   pageSize: positiveInt(50).default(12),
 };
 
-export const listEventsQuerySchema = z.strictObject(paginationShape);
+export const listEventsQuerySchema = z.strictObject({
+  ...paginationShape,
+  includePast: z
+    .enum(['true', 'false'], { error: 'Must be true or false.' })
+    .default('false')
+    .transform((value) => value === 'true'),
+});
 
 export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
 

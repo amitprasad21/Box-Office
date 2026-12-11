@@ -45,7 +45,12 @@ async function findPage(
   return { items, page, pageSize, total };
 }
 
-/** Upcoming, non-deleted events by startsAt ascending; sold-out ones included (BR-14). */
-export async function listEvents(query: ListEventsQuery): Promise<EventPage> {
-  return findPage(upcomingWhere(await dbNow()), query);
+/**
+ * Upcoming, non-deleted events by startsAt ascending; sold-out ones included (BR-14).
+ * includePast (admins only, enforced by the route) drops the startsAt filter, never the
+ * deletedAt one (DEC-021).
+ */
+export async function listEvents({ includePast, ...paging }: ListEventsQuery): Promise<EventPage> {
+  const where = includePast ? { deletedAt: null } : upcomingWhere(await dbNow());
+  return findPage(where, paging);
 }

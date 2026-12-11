@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { authenticate } from '../../middleware/authenticate.js';
 import { requireAdmin } from '../../middleware/requireAdmin.js';
 import { validate } from '../../middleware/validate.js';
@@ -18,9 +18,20 @@ eventsRouter.post(
   eventsController.create,
 );
 
+/**
+ * includePast=true is admin only, checked on the raw query before validate so a USER gets
+ * 403 even when other params are invalid (403 before 400, DEC-058). "false" is open to all.
+ */
+const requireAdminForIncludePast: RequestHandler = (req, res, next) => {
+  if (req.query.includePast === 'true') return requireAdmin(req, res, next);
+  next();
+};
+
+// GET / : authenticate → requireAdminForIncludePast → validate(query) → list.
 eventsRouter.get(
   '/',
   authenticate,
+  requireAdminForIncludePast,
   validate({ query: listEventsQuerySchema }),
   eventsController.list,
 );
