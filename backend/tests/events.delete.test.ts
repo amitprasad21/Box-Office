@@ -109,3 +109,46 @@ describe('DELETE /api/events/:id: soft delete (REQ-10, DEC-014)', () => {
     expect(responses.map((res) => res.status).sort()).toEqual([204, 404]);
   });
 });
+
+/** Inserts a booking directly; the booking API belongs to another track. */
+function insertBooking(
+  userId: string,
+  event: { id: string; ticketPriceCents: number },
+  tickets: number,
+  extra: { status?: 'CONFIRMED' | 'CANCELLED'; cancelledAt?: Date } = {},
+) {
+  return prisma.booking.create({
+    data: {
+      userId,
+      eventId: event.id,
+      tickets,
+      unitPriceCents: event.ticketPriceCents,
+      totalPriceCents: BigInt(event.ticketPriceCents) * BigInt(tickets),
+      ...extra,
+    },
+  });
+}
+
+describe('DELETE /api/events/:id: bookings (BR-13, DEC-057)', () => {
+  it('cancels the confirmed bookings of an upcoming event without restoring seats', async () => {
+    const event = await createUpcomingEvent({ capacity: 10, seatsAvailable: 5 });
+    const alice = await createUser();
+    const bob = await createUser();
+    const a1 = await insertBooking(alice.id, event, 2);
+    const a2 = await insertBooking(alice.id, event, 3);
+    const t1 = new Date(Date.UTC(2026, 0, 1));
+    const b1 = await insertBooking(bob.id, event, 1, { status: 'CANCELLED', cancelledAt: t1 });
+
+    expect((await deleteAsAdmin(event.id)).status).toBe(204);
+
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    for (const booking of [a1, a2]) {
+      const after = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+      expect(after.status).toBe('CANCELLED');
+      expect(after.cancelledAt).toEqual(row.deletedAt);
+    }
+    const bobAfter = await prisma.booking.findUniqueOrThrow({ where: { id: b1.id } });
+    expect(bobAfter.cancelledAt).toEqual(t1);
+    expect(row.seatsAvailable).toBe(5);
+  });
+});
