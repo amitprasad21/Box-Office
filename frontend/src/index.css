@@ -415,6 +415,52 @@
   transition-delay: 150ms;
 }
 
+/* M9: success check (10-success-check). The wrapper bobs, blurs and fades in; the icon
+   rotates; the path draws (Check path length ≈ 22.6, so 24 covers it). */
+.t-success-check {
+  display: inline-flex;
+  opacity: 0;
+  transform: translateY(var(--check-y-amount));
+  filter: blur(var(--check-blur-from));
+  transition:
+    opacity var(--check-opacity-dur) var(--check-ease-opacity),
+    transform var(--check-bob-dur) var(--check-ease-bob),
+    filter var(--check-blur-dur) var(--check-ease-out);
+}
+.t-success-check svg {
+  transform: rotate(var(--check-rotate-from));
+  transition: transform var(--check-rotate-dur) var(--check-ease-rotate);
+}
+.t-success-check path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset var(--check-path-dur) var(--check-ease-path) var(--check-path-delay);
+}
+.t-success-check[data-state='in'] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+.t-success-check[data-state='in'] svg {
+  transform: none;
+}
+.t-success-check[data-state='in'] path {
+  stroke-dashoffset: 0;
+}
+
+/* M10: the success stub fades in as it replaces the form */
+.t-success-panel {
+  animation: t-panel-in var(--duration-fast) var(--ease-smooth-out) both;
+}
+@keyframes t-panel-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .t-modal,
   .t-modal::backdrop,
@@ -429,6 +475,15 @@
   }
   .t-refetch {
     transition-duration: 0ms;
+  }
+  /* The check appears fully drawn and static. */
+  .t-success-check,
+  .t-success-check svg,
+  .t-success-check path {
+    transition: none;
+  }
+  .t-success-panel {
+    animation: none;
   }
 }
 

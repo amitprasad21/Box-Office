@@ -253,11 +253,19 @@ export function BookingDialog({ event, open, onClose, returnFocusRef }: BookingD
 /** Success ticket stub; every value comes from the 201 response (BR-04, DEC-033). */
 function BookingSuccess({ booking }: { booking: Booking }) {
   const { tickets, totalPriceCents, createdAt, event } = booking;
+  // Flip the check from "out" to "in" one frame after mount so M9 runs.
+  const [checkState, setCheckState] = useState<'out' | 'in'>('out');
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setCheckState('in'));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   return (
-    <div className="ticket-wrap">
+    <div className="t-success-panel ticket-wrap">
       <div className="ticket ticket--v flex flex-col bg-sunken [--stub-size:6.5rem]">
         <div className="flex flex-col items-start gap-2 p-4 pb-6">
-          <Check size={48} strokeWidth={2} aria-hidden="true" className="text-success" />
+          <span className="t-success-check" data-state={checkState}>
+            <Check size={48} strokeWidth={2} aria-hidden="true" className="text-success" />
+          </span>
           <p className="text-body font-semibold text-ink">
             {formatCount(tickets)} {tickets === 1 ? 'ticket' : 'tickets'} · {event.name}
           </p>
