@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+reports/
+.env
+.env.*
+!.env.example
+!.env.test.example
+*.bundle
+*.log
+.DS_Store
+# The assessment brief is the assessor's document, not project work (DEC-070)
+Event Ticket Booking System Incubyte Assessment.pdf

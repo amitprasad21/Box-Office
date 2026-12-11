@@ -1,0 +1,3 @@
+* text=auto
+# Session transcripts must stay byte-for-byte as exported (DEL-04, DEC-064)
+prompts/** -text
