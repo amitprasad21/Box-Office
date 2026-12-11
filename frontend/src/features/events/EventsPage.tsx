@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { Button } from '../../components/ui/Button';
+import type { Event } from '../../lib/api';
 import { formatCount } from '../../lib/format';
+import { BookingDialog } from './BookingDialog';
 import { EventCard } from './EventCard';
 import { EventCardSkeleton } from './EventCardSkeleton';
 import { EventFilters as FilterBar } from './EventFilters';
@@ -40,6 +42,21 @@ export function EventsPage() {
   }, [focusId]);
 
   const events = data?.pages.flatMap((page) => page.items) ?? [];
+
+  // Booking dialog host. The dialog reads the event from the latest cache, so a refetch
+  // after a 409 updates its seats; the snapshot covers an event that left the list.
+  const [booking, setBooking] = useState<{ event: Event; session: number } | null>(null);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const bookingFallbackRef = useRef<HTMLElement | null>(null);
+  const bookingEvent = booking
+    ? (events.find((event) => event.id === booking.event.id) ?? booking.event)
+    : null;
+
+  function openBooking(event: Event) {
+    bookingFallbackRef.current = document.getElementById(`event-${event.id}-name`);
+    setBooking((current) => ({ event, session: (current?.session ?? 0) + 1 }));
+    setBookingOpen(true);
+  }
   const total = data?.pages[0]?.total ?? 0;
 
   async function loadMore() {
@@ -116,7 +133,7 @@ export function EventsPage() {
             <EventCard
               key={event.id}
               event={event}
-              onBook={() => {}}
+              onBook={openBooking}
               className={i >= revealFrom ? 'reveal-enter' : undefined}
             />
           ))}
@@ -169,6 +186,15 @@ export function EventsPage() {
         serverError={filtered ? query.error : null}
       />
       {content}
+      {booking && bookingEvent && (
+        <BookingDialog
+          key={booking.session}
+          event={bookingEvent}
+          open={bookingOpen}
+          onClose={() => setBookingOpen(false)}
+          returnFocusRef={bookingFallbackRef}
+        />
+      )}
       <p aria-live="polite" className="sr-only">
         {loadedMessage}
       </p>
