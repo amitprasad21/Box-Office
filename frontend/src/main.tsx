@@ -9,6 +9,7 @@ import '@fontsource-variable/red-hat-mono/wght.css';
 import './index.css';
 import App from './App';
 import { AuthProvider } from './auth/AuthContext';
+import { ToastProvider } from './components/ui/Toast';
 import { createQueryClient } from './lib/queryClient';
 
 const root = document.getElementById('root');
@@ -21,7 +22,9 @@ createRoot(root).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
-          <App />
+          <ToastProvider>
+            <App />
+          </ToastProvider>
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

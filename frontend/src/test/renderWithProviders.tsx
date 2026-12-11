@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { AuthProvider } from '../auth/AuthContext';
+import { ToastProvider } from '../components/ui/Toast';
 import type { User } from '../lib/api';
 
 export interface RenderOptions {
@@ -32,7 +33,9 @@ export function renderWithProviders(
     ...render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[route]}>
-          <AuthProvider>{ui}</AuthProvider>
+          <AuthProvider>
+            <ToastProvider>{ui}</ToastProvider>
+          </AuthProvider>
         </MemoryRouter>
       </QueryClientProvider>,
     ),
