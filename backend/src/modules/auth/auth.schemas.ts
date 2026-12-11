@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { trimmedString } from '../shared/schemas.js';
+import { passwordSchema } from './password.js';
 
 const EMAIL_MAX = 254;
 
@@ -18,6 +19,6 @@ const emailSchema = z
 export const registerBodySchema = z.strictObject({
   name: trimmedString(1, 100),
   email: emailSchema,
-  password: z.string(),
+  password: passwordSchema, // 8-72 UTF-8 bytes, never trimmed
 });
 export type RegisterInput = z.infer<typeof registerBodySchema>;
