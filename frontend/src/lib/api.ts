@@ -144,6 +144,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new NetworkError(undefined, { cause: error });
   }
 
+  return parseResponse<T>(response, path);
+}
+
+/** 2xx → parsed JSON (204 → undefined); anything else → ApiError (after the 401 hook). */
+async function parseResponse<T>(response: Response, path: string): Promise<T> {
   if (response.ok) {
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
@@ -153,15 +158,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (response.status === 401 && !path.startsWith('/auth/')) onUnauthenticated?.();
 
   const payload: unknown = await response.json().catch(() => undefined);
-  if (isEnvelope(payload)) {
-    const { code, message, details } = payload.error;
-    throw new ApiError(response.status, code as ApiErrorCode, message, details ?? []);
+  throw toApiError(response.status, payload);
+}
+
+function toApiError(status: number, payload: unknown): ApiError {
+  if (!isEnvelope(payload)) {
+    return new ApiError(status, 'INTERNAL_ERROR', 'Unexpected response from the server.');
   }
-  throw new ApiError(response.status, 'INTERNAL_ERROR', 'Unexpected response from the server.');
+  const { code, message, details } = payload.error;
+  return new ApiError(status, code as ApiErrorCode, message, Array.isArray(details) ? details : []);
 }
 
 interface Envelope {
-  error: { code: string; message: string; details?: FieldIssue[] };
+  error: { code: string; message: string; details?: unknown };
 }
 
 function isEnvelope(value: unknown): value is Envelope {
