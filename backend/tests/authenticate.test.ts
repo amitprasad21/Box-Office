@@ -97,3 +97,11 @@ describe('authenticate: user loaded per request (BR-27, DEC-029)', () => {
     });
   });
 });
+
+describe('authenticate: tokens must expire (review of T-P1.11)', () => {
+  it('a correctly signed token without exp → 401', async () => {
+    const user = await createUser();
+    const forever = jwt.sign({ sub: user.id }, env.JWT_SECRET, { algorithm: 'HS256' });
+    expectError(await getWith(`Bearer ${forever}`), 401, 'UNAUTHENTICATED');
+  });
+});
