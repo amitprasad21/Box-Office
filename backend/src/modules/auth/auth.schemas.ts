@@ -22,3 +22,16 @@ export const registerBodySchema = z.strictObject({
   password: passwordSchema, // 8-72 UTF-8 bytes, never trimmed
 });
 export type RegisterInput = z.infer<typeof registerBodySchema>;
+
+/**
+ * Login checks shape only: the 8-72-byte policy applies at registration, so a policy
+ * change never locks out existing users (DEC-063).
+ */
+export const loginBodySchema = z.strictObject({
+  email: emailSchema,
+  password: z
+    .string()
+    .min(1, { error: 'Password is required.' })
+    .max(200, { error: 'Must be at most 200 characters.' }),
+});
+export type LoginInput = z.infer<typeof loginBodySchema>;
