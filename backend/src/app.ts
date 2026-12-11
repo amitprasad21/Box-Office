@@ -1,4 +1,6 @@
+import cors from 'cors';
 import express, { type Express } from 'express';
+import helmet from 'helmet';
 import { env } from './config/env.js';
 import { prisma } from './db/prisma.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -17,6 +19,9 @@ export function createApp(options: AppOptions = {}): Express {
   // Behind a proxy (Render) the limiter must key on the real client IP (DEC-060).
   if (env.TRUST_PROXY !== false) app.set('trust proxy', env.TRUST_PROXY);
 
+  app.use(helmet()); // 1. security headers; also removes x-powered-by (SEC-10)
+  // 2. Exact-match allowlist: other origins get no allow-origin header (SEC-09).
+  app.use(cors({ origin: [env.FRONTEND_ORIGIN] }));
   app.use(express.json({ limit: '100kb' })); // 3. malformed or oversized → 400 (DEC-058)
 
   // 5. Only the auth routes are rate-limited (DEC-030).
