@@ -96,7 +96,7 @@ export function AdminEventsPage() {
       <>
         <AdminEventTable
           events={events}
-          onEdit={() => {}}
+          onEdit={(event) => openDialog({ kind: 'edit', event })}
           onAddSeats={() => {}}
           onDelete={() => {}}
         />
@@ -180,6 +180,16 @@ export function AdminEventsPage() {
         <EventFormDialog
           key={dialog.session}
           mode="create"
+          open={dialog.open}
+          onClose={closeDialog}
+          returnFocusRef={headingRef}
+        />
+      )}
+      {dialog?.target.kind === 'edit' && (
+        <EventFormDialog
+          key={dialog.session}
+          mode="edit"
+          event={dialog.target.event}
           open={dialog.open}
           onClose={closeDialog}
           returnFocusRef={headingRef}

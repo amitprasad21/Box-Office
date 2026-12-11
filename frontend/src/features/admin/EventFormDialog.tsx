@@ -5,31 +5,35 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { useToast } from '../../components/ui/Toast';
 import { CATEGORIES, CATEGORY_LABELS } from '../../lib/categories';
-import { toDateTimeLocal } from '../../lib/format';
+import type { Event } from '../../lib/api';
+import { formatCount, toDateTimeLocal } from '../../lib/format';
 import { useFormErrors } from '../../lib/forms';
 import {
   CODE_PATTERN,
   EVENT_FIELD_MESSAGES,
   IMAGE_URL_PATTERN,
   emptyEventValues,
+  eventToValues,
   extraEventErrors,
   timeZoneLabel,
   toCreateBody,
+  toUpdateBody,
   type EventFormValues,
 } from './eventForm';
 import { FormAlert } from './FormAlert';
 import { TextArea } from './TextArea';
 import { useSaveEvent } from './useEventMutations';
 
-export interface EventFormDialogProps {
-  mode: 'create';
+export type EventFormDialogProps = (
+  { mode: 'create'; event?: undefined } | { mode: 'edit'; event: Event }
+) & {
   open: boolean;
   onClose: () => void;
   /** Focus target when the opener is gone after close (RESPONSIVE §4.6). */
   returnFocusRef?: RefObject<HTMLElement | null>;
   /** Fixed clock for tests; defaults to the current time. */
   now?: Date;
-}
+};
 
 const CREATE_FIELDS = [
   'code',
@@ -42,22 +46,36 @@ const CREATE_FIELDS = [
   'imageUrl',
   'description',
 ] as const;
+// The PUT schema has no capacity, so a capacity detail falls through to the form alert.
+const EDIT_FIELDS = CREATE_FIELDS.filter((name) => name !== 'capacity');
 
 const categoryOptions = [
   { value: '', label: 'Choose a category' },
   ...CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] })),
 ];
 
-/** Create an event (SCREEN-SPECIFICATIONS §7.1). */
-export function EventFormDialog({ open, onClose, returnFocusRef, now }: EventFormDialogProps) {
-  const [values, setValues] = useState<EventFormValues>(emptyEventValues);
+/** Create an event, or edit an upcoming one's details (SCREEN-SPECIFICATIONS §7.1). */
+export function EventFormDialog({
+  mode,
+  event: original,
+  open,
+  onClose,
+  returnFocusRef,
+  now,
+}: EventFormDialogProps) {
+  const [initial] = useState<EventFormValues>(() =>
+    original ? eventToValues(original) : emptyEventValues(),
+  );
+  const [values, setValues] = useState<EventFormValues>(initial);
   const { errors, alert, validate, applyServerError, clearField } = useFormErrors();
-  const save = useSaveEvent();
+  const save = useSaveEvent(original?.id);
   const toast = useToast();
   const codeRef = useRef<HTMLInputElement>(null);
   const formId = useId();
   const pending = save.isPending;
   const minStartsAt = toDateTimeLocal((now ?? new Date()).toISOString());
+  // A future start is required on create, and on edit only once it changes (DEC-020).
+  const checkStartsAt = !original || values.startsAt !== initial.startsAt;
 
   function close() {
     if (!pending) onClose();
@@ -82,14 +100,16 @@ export function EventFormDialog({ open, onClose, returnFocusRef, now }: EventFor
     event.preventDefault();
     if (pending) return;
     const form = event.currentTarget;
-    const extra = extraEventErrors(values, { now: now ?? new Date(), checkStartsAt: true });
+    const extra = extraEventErrors(values, { now: now ?? new Date(), checkStartsAt });
     if (!validate(form, EVENT_FIELD_MESSAGES, extra)) return;
-    save.mutate(toCreateBody(values), {
+    const body = original ? toUpdateBody(values, original) : toCreateBody(values);
+    save.mutate(body, {
       onSuccess: () => {
-        toast.show('Event created.');
+        toast.show(original ? 'Changes saved.' : 'Event created.');
         onClose();
       },
-      onError: (error) => applyServerError(form, error, CREATE_FIELDS, 'eventChange'),
+      onError: (error) =>
+        applyServerError(form, error, original ? EDIT_FIELDS : CREATE_FIELDS, 'eventChange'),
     });
   }
 
@@ -97,7 +117,7 @@ export function EventFormDialog({ open, onClose, returnFocusRef, now }: EventFor
     <Dialog
       open={open}
       onClose={close}
-      title="New event"
+      title={mode === 'edit' ? 'Edit event' : 'New event'}
       size="lg"
       busy={pending}
       initialFocusRef={codeRef}
@@ -108,7 +128,7 @@ export function EventFormDialog({ open, onClose, returnFocusRef, now }: EventFor
             Cancel
           </Button>
           <Button type="submit" form={formId} pending={pending} pendingLabel="Saving…">
-            Create event
+            {mode === 'edit' ? 'Save changes' : 'Create event'}
           </Button>
         </>
       }
@@ -144,7 +164,7 @@ export function EventFormDialog({ open, onClose, returnFocusRef, now }: EventFor
           name="startsAt"
           type="datetime-local"
           required
-          min={minStartsAt}
+          min={checkStartsAt ? minStartsAt : undefined}
           hint={`Your time zone: ${timeZoneLabel()}`}
           {...field('startsAt')}
         />
@@ -160,17 +180,24 @@ export function EventFormDialog({ open, onClose, returnFocusRef, now }: EventFor
           adornment="₹"
           {...field('ticketPrice', 'ticketPriceCents')}
         />
-        <Input
-          label="Capacity"
-          name="capacity"
-          type="number"
-          inputMode="numeric"
-          required
-          min={1}
-          max={100000}
-          step={1}
-          {...field('capacity')}
-        />
+        {original ? (
+          // Seat counts change only through Add seats (DEC-013).
+          <p className="text-body-sm text-ink-muted">
+            Capacity {formatCount(original.capacity)}. Use Add seats to increase it.
+          </p>
+        ) : (
+          <Input
+            label="Capacity"
+            name="capacity"
+            type="number"
+            inputMode="numeric"
+            required
+            min={1}
+            max={100000}
+            step={1}
+            {...field('capacity')}
+          />
+        )}
         <Input
           label="Image URL"
           name="imageUrl"

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AdminEventsPage } from './AdminEventsPage';
 import { arijit, derby, eventPage, techSummit } from './testEvents';
@@ -195,7 +195,8 @@ describe('AdminEventsPage dialogs (RESPONSIVE §4.6)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Edit event' });
     expect(within(dialog).getByLabelText('Name')).toHaveValue('Derby Final');
 
-    await user.keyboard('{Escape}');
+    // jsdom does not turn Escape into the dialog's cancel event; fire it directly.
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
     await waitFor(() => expect(edit).toHaveFocus());
   });
 });
