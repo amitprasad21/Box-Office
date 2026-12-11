@@ -131,10 +131,10 @@ const coverageJson = {
 describe('summariseVitest', () => {
   test('counts passed, failed and skipped and measures wall-clock duration', () => {
     const s = summariseVitest(vitestJson, ROOT);
-    assert.equal(s.passed, 3);
+    assert.equal(s.passed, 2);
     assert.equal(s.failed, 1);
     assert.equal(s.skipped, 1);
-    assert.equal(s.total, 5);
+    assert.equal(s.total, 4);
     assert.equal(s.durationMs, 2500);
   });
 
@@ -238,7 +238,7 @@ describe('renderReport', () => {
 
   test('renders per-suite totals and marks a missing suite as not run', () => {
     const md = renderReport(fullInput());
-    assert.match(md, /\| Backend \(Vitest\) \| 5 \| 3 \| 1 \| 1 \| 2\.50 s \|/);
+    assert.match(md, /\| Backend \(Vitest\) \| 4 \| 2 \| 1 \| 1 \| 2\.50 s \|/);
     assert.match(md, /\| E2E \(Playwright\) \| 4 \| 2 \| 1 \| 1 \| 4\.32 s \|/);
     assert.match(md, /\| Frontend \(Vitest\) \| not run \| - \| - \| - \| - \|/);
   });
@@ -319,7 +319,9 @@ describe('run (CLI)', () => {
     assert.equal(code, 0);
     const md = readFileSync(join(dir, 'TEST-REPORT.md'), 'utf8');
     assert.match(md, /`feed123`/);
-    assert.match(md, /\| Backend \(Vitest\) \| 5 \|/);
+    assert.match(md, /\| Backend \(Vitest\) \| 4 \|/);
+    assert.match(md, /Backend services \+ middleware lines/);
+    assert.doesNotMatch(md, /Frontend services \+ middleware/);
   });
 
   test('refuses to write a report when an input file is missing', () => {
