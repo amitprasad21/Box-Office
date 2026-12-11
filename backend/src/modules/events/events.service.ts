@@ -68,5 +68,7 @@ export async function searchEvents({
 }: SearchEventsQuery): Promise<EventPage> {
   const where: Prisma.EventWhereInput = { ...upcomingWhere(await dbNow()) };
   if (filters.name) where.name = { contains: filters.name, mode: 'insensitive' };
+  if (filters.venue) where.venue = { contains: filters.venue, mode: 'insensitive' };
+  if (filters.category) where.category = filters.category;
   return findPage(where, { page, pageSize });
 }

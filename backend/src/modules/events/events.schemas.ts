@@ -6,6 +6,10 @@ const CATEGORIES = ['CONCERT', 'CONFERENCE', 'SPORTS', 'THEATRE', 'COMEDY', 'OTH
 export const MAX_CAPACITY = 100_000; // DEC-055
 export const MAX_PRICE_CENTS = 10_000_000; // ₹1,00,000 in paise (DEC-015)
 
+const categorySchema = z.enum(CATEGORIES, {
+  error: `Must be one of ${CATEGORIES.join(', ')}.`,
+});
+
 /** Absolute http(s) URL only: no ftp, javascript: or data: (SEC-17). */
 function isHttpUrl(value: string): boolean {
   try {
@@ -33,7 +37,7 @@ const eventDetailsShape = {
   code: codeSchema,
   name: trimmedString(1, 120),
   venue: trimmedString(1, 120),
-  category: z.enum(CATEGORIES, { error: `Must be one of ${CATEGORIES.join(', ')}.` }),
+  category: categorySchema,
   startsAt: z.iso
     .datetime({ offset: true, error: 'Must be an ISO 8601 date-time with an offset.' })
     .transform((value) => new Date(value)),
@@ -96,6 +100,8 @@ export type Pagination = Pick<ListEventsQuery, 'page' | 'pageSize'>;
 export const searchEventsQuerySchema = z.strictObject({
   ...paginationShape,
   name: z.string().trim().max(120, { error: 'Must be at most 120 characters.' }).optional(),
+  venue: z.string().trim().max(120, { error: 'Must be at most 120 characters.' }).optional(),
+  category: categorySchema.optional(),
 });
 
 export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;
