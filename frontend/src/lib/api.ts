@@ -174,3 +174,29 @@ function isEnvelope(value: unknown): value is Envelope {
     typeof (error as { message?: unknown }).message === 'string'
   );
 }
+
+/** Turns VALIDATION_ERROR details into { field: message } for forms (first message per field). */
+export function fieldErrors(error: unknown): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!(error instanceof ApiError) || error.code !== 'VALIDATION_ERROR') return result;
+  for (const { field, message } of error.details) {
+    if (!(field in result)) result[field] = message;
+  }
+  return result;
+}
+
+export type QueryValue = string | number | boolean | null | undefined;
+
+/**
+ * "?a=1&b=x" from the given params, omitting undefined, null and empty values; user input
+ * is always encoded by URLSearchParams. Returns "" when nothing is left.
+ */
+export function buildQuery(params: Record<string, QueryValue>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || String(value).trim() === '') continue;
+    search.append(key, String(value));
+  }
+  const query = search.toString();
+  return query ? `?${query}` : '';
+}
