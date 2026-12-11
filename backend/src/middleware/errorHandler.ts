@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { AppError, type ErrorDetail } from '../errors/AppError.js';
@@ -22,6 +23,15 @@ function toAppError(err: unknown): AppError {
   if (err instanceof AppError) return err;
   if (err instanceof ZodError) {
     return new AppError('VALIDATION_ERROR', 'Request validation failed.', zodIssueDetails(err));
+  }
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+    const target = uniqueTarget(err);
+    if (target.has('code') || target.has('events_code_key')) {
+      return new AppError('EVENT_CODE_TAKEN', 'This event code is already in use.');
+    }
+    if (target.has('email') || target.has('users_email_key')) {
+      return new AppError('EMAIL_TAKEN', 'An account with this email already exists.');
+    }
   }
   if (bodyParserType(err) === 'entity.parse.failed') {
     return new AppError('VALIDATION_ERROR', 'Request body is not valid JSON.', [
@@ -53,4 +63,10 @@ function zodIssueDetails(err: ZodError): ErrorDetail[] {
     }
     return [{ field: issue.path.join('.'), message: issue.message }];
   });
+}
+
+/** P2002 names the violated columns (array) or the unique index (string), depending on the driver. */
+function uniqueTarget(err: Prisma.PrismaClientKnownRequestError): Set<string> {
+  const target = err.meta?.target;
+  return new Set(Array.isArray(target) ? target.map(String) : [String(target)]);
 }
