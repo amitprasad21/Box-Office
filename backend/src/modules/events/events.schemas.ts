@@ -70,6 +70,16 @@ export const createEventBodySchema = z.strictObject({
 
 export type CreateEventInput = z.infer<typeof createEventBodySchema>;
 
+/** Seats to add: an integer 1–100,000 (BR-12); the 100,000 total ceiling is the service's. */
+export const addSeatsBodySchema = z.strictObject({
+  seats: z
+    .int({ error: 'Must be a whole number.' })
+    .min(1, { error: `Must be between 1 and ${MAX_CAPACITY}.` })
+    .max(MAX_CAPACITY, { error: `Must be between 1 and ${MAX_CAPACITY}.` }),
+});
+
+export type AddSeatsInput = z.infer<typeof addSeatsBodySchema>;
+
 /** PUT is a full replacement of the details; capacity and seatsAvailable are 400 (DEC-013). */
 export const updateEventBodySchema = z.strictObject(eventDetailsShape);
 

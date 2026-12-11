@@ -3,6 +3,7 @@ import { dbNow, type DbClient } from '../../db/dbNow.js';
 import { prisma } from '../../db/prisma.js';
 import { conflict, notFound, validationError } from '../../errors/AppError.js';
 import type {
+  AddSeatsInput,
   CreateEventInput,
   ListEventsQuery,
   Pagination,
@@ -122,6 +123,21 @@ export function updateEvent(id: string, input: UpdateEventInput): Promise<Event>
       data: input,
     });
     if (count === 0) throw eventNotFound(); // deleted between load and write
+    return tx.event.findUniqueOrThrow({ where: { id } });
+  });
+}
+
+/**
+ * Adds seats to capacity and seatsAvailable in one conditional statement, so the two
+ * columns never drift apart and concurrent bookings are safe (BR-12, DEC-012).
+ */
+export function addSeats(id: string, { seats }: AddSeatsInput): Promise<Event> {
+  return prisma.$transaction(async (tx) => {
+    const now = await dbNow(tx);
+    await tx.event.updateMany({
+      where: { id, deletedAt: null, startsAt: { gt: now } },
+      data: { capacity: { increment: seats }, seatsAvailable: { increment: seats } },
+    });
     return tx.event.findUniqueOrThrow({ where: { id } });
   });
 }

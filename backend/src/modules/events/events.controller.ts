@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type {
+  AddSeatsInput,
   CreateEventInput,
   ListEventsQuery,
   SearchEventsQuery,
@@ -25,5 +26,10 @@ export async function search(req: Request, res: Response): Promise<void> {
 
 export async function update(req: Request<{ id: string }>, res: Response): Promise<void> {
   const event = await eventsService.updateEvent(req.params.id, req.body as UpdateEventInput);
+  res.status(200).json(serializeEvent(event));
+}
+
+export async function addSeats(req: Request<{ id: string }>, res: Response): Promise<void> {
+  const event = await eventsService.addSeats(req.params.id, req.body as AddSeatsInput);
   res.status(200).json(serializeEvent(event));
 }

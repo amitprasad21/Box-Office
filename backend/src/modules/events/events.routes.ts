@@ -5,6 +5,7 @@ import { validate } from '../../middleware/validate.js';
 import { idParamsSchema } from '../shared/schemas.js';
 import * as eventsController from './events.controller.js';
 import {
+  addSeatsBodySchema,
   createEventBodySchema,
   listEventsQuerySchema,
   searchEventsQuerySchema,
@@ -56,4 +57,12 @@ eventsRouter.put(
   requireAdmin,
   validate({ params: idParamsSchema, body: updateEventBodySchema }),
   eventsController.update,
+);
+
+eventsRouter.post(
+  '/:id/add-seats',
+  authenticate,
+  requireAdmin,
+  validate({ params: idParamsSchema, body: addSeatsBodySchema }),
+  eventsController.addSeats,
 );
