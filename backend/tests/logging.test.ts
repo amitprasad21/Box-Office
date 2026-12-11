@@ -39,6 +39,22 @@ describe('logger configuration (DEC-047, SEC-14)', () => {
     expect(line.match(/\[Redacted\]/g)).toHaveLength(5);
   });
 
+  it('redacts deeper password and token fields and any passwordHash', () => {
+    const { log, lines } = capturingLogger();
+    log.info(
+      {
+        passwordHash: 'top-level-hash',
+        user: { passwordHash: 'nested-hash' },
+        req: { body: { password: 'deep-secret', token: 'deep-token' } },
+        err: { meta: { user: { passwordHash: 'deepest-hash' } } },
+      },
+      'probe',
+    );
+    const line = lines.join('');
+    expect(line).not.toMatch(/top-level-hash|nested-hash|deep-secret|deep-token|deepest-hash/);
+    expect(line.match(/\[Redacted\]/g)).toHaveLength(5);
+  });
+
   it('is silent in the test environment', () => {
     expect(logger.level).toBe('silent');
   });
