@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Event } from '@prisma/client';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -5,7 +6,13 @@ import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
 import { EVENT_KEYS, type EventBody } from './helpers/events.js';
 import { detailFields, expectError } from './helpers/expectError.js';
-import { authHeader, createAdmin, createUpcomingEvent, createUser } from './helpers/factories.js';
+import {
+  authHeader,
+  createAdmin,
+  createUpcomingEvent,
+  createUser,
+  insertDeletedEvent,
+} from './helpers/factories.js';
 
 const DAY_MS = 24 * 3_600_000;
 
@@ -136,4 +143,19 @@ describe('PUT /api/events/:id: strict body (BR-09, DEC-013)', () => {
       expect(await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).toEqual(event);
     },
   );
+});
+
+describe('PUT /api/events/:id: existence (BR-13, DEC-059)', () => {
+  it('returns 404 for an unknown UUID', async () => {
+    const event = await createUpcomingEvent();
+    const res = await putAsAdmin(randomUUID(), updateBody(event));
+    expectError(res, 404, 'NOT_FOUND');
+  });
+
+  it('returns 404 for a soft-deleted event and leaves it unchanged', async () => {
+    const deleted = await insertDeletedEvent();
+    const res = await putAsAdmin(deleted.id, updateBody(deleted, { name: 'Changed' }));
+    expectError(res, 404, 'NOT_FOUND');
+    expect(await prisma.event.findUniqueOrThrow({ where: { id: deleted.id } })).toEqual(deleted);
+  });
 });
