@@ -17,3 +17,5 @@ eventsRouter.post(
   validate({ body: createEventBodySchema }),
   eventsController.create,
 );
+
+eventsRouter.get('/', authenticate, eventsController.list);

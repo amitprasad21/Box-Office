@@ -15,3 +15,28 @@ export async function createEvent(input: CreateEventInput): Promise<Event> {
   if (input.startsAt <= now) throw pastStartsAt();
   return prisma.event.create({ data: { ...input, seatsAvailable: input.capacity } });
 }
+
+export interface EventPage {
+  items: Event[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+/** Upcoming, non-deleted events by startsAt ascending; sold-out ones included (BR-14). */
+export async function listEvents(): Promise<EventPage> {
+  const page = 1;
+  const pageSize = 12;
+  const now = await dbNow();
+  const where = { deletedAt: null, startsAt: { gt: now } };
+  const [items, total] = await Promise.all([
+    prisma.event.findMany({
+      where,
+      orderBy: { startsAt: 'asc' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.event.count({ where }),
+  ]);
+  return { items, page, pageSize, total };
+}

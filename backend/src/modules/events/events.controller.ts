@@ -7,3 +7,8 @@ export async function create(req: Request, res: Response): Promise<void> {
   const event = await eventsService.createEvent(req.body as CreateEventInput);
   res.status(201).json(serializeEvent(event));
 }
+
+export async function list(_req: Request, res: Response): Promise<void> {
+  const page = await eventsService.listEvents();
+  res.status(200).json({ ...page, items: page.items.map(serializeEvent) });
+}
