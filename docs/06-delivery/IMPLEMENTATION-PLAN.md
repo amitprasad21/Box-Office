@@ -1568,9 +1568,9 @@ The critical path is T-P0.1 → T-P0.6 → T-P0.7 → T-P1.1 → T-P1.3 → T-P1
 - **Commits:** none.
 - **DoD:** [SUBMISSION-CHECKLIST.md §7](./SUBMISSION-CHECKLIST.md#7-submission-format) is ticked.
 
-#### T-P9.9 Live deployment (DEC-066)
+#### T-P9.9 Live deployment (DEC-066; skipped per DEC-072)
 - **Priority:** Should (DEL-05 is optional; the owner chose to deploy). **Depends on:** T-P9.6.
-- **Steps:** Follow [DEPLOYMENT-GUIDE.md §11](./DEPLOYMENT-GUIDE.md#11-deployment-dec-066-not-yet-done). Add the live URL to the README only after it has been opened and checked. This includes setting `TRUST_PROXY=1` and the SPA CSP that was deferred with deployment.
+- **Steps:** Follow [DEPLOYMENT-GUIDE.md §11](./DEPLOYMENT-GUIDE.md#11-deployment-not-done-dec-072). Add the live URL to the README only after it has been opened and checked. This includes setting `TRUST_PROXY=1` and the SPA CSP that was deferred with deployment.
 - **AC / TC / Req:** DEL-05.
 - **DoD:** [SUBMISSION-CHECKLIST.md §8](./SUBMISSION-CHECKLIST.md#8-optional-live-deployment) is ticked.
 

@@ -213,7 +213,7 @@ ls ../bundle-check/prompts ../bundle-check/docs
 
 ## 8. Optional live deployment
 
-DEL-05, DEC-066 (deploy on Render + Vercel).
+DEL-05. **Not applicable: deployment skipped (DEC-072).** The items below stay unticked on purpose.
 
 - [ ] Live SPA URL and API URL work in a private window; `/api/health` returns 200.
 - [ ] Register → book → cancel works on the live site; admin login works with the production admin credentials (not shared in the README).

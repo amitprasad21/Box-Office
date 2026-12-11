@@ -305,9 +305,9 @@ If the preview build on port 4173 is used against the local API, `FRONTEND_ORIGI
 
 ---
 
-## 11. Deployment (DEC-066, not yet done)
+## 11. Deployment (not done, DEC-072)
 
-> **Status: approved (DEC-066), not yet done.** DEL-05 (live link) is optional, and the owner chose to deploy. It happens in phase P9, after the application works locally and all mandatory deliverables are complete. No live URL exists. Nothing in this section has been tested. The likely target is Render (API + Postgres) and Vercel (SPA).
+> **Status: not deployed (DEC-072, supersedes DEC-066).** DEL-05 (live link) is optional and the owner chose to skip it. `render.yaml` and `frontend/vercel.json` are committed and follow this section, but have never been deployed or tested. No live URL exists. On Render's free plan the start command runs `prisma migrate deploy`, then the idempotent seed, then the server, because the free plan has no shell or pre-deploy step.
 
 ```mermaid
 flowchart LR

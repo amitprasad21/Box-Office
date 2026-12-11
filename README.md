@@ -198,12 +198,11 @@ From the real app running on seeded local data.
 
 ## Deployment
 
-The planned deployment is the API and database on Render (described in [`render.yaml`](render.yaml))
-and the frontend on Vercel; see
-[DEPLOYMENT-GUIDE.md §11](docs/06-delivery/DEPLOYMENT-GUIDE.md#11-deployment-dec-066-not-yet-done).
-Deployment details will be added here once the live site works.
-
-TODO (deploy): live URLs and free-tier limits.
+There is no live deployment: it is optional in the brief, and I chose to submit the app to run
+locally (DEC-072). Ready-to-use but untested configuration is included for anyone who wants to
+deploy it: [`render.yaml`](render.yaml) (API and Postgres 16 on Render, running migrations and the
+idempotent seed on start) and [`frontend/vercel.json`](frontend/vercel.json) (SPA on Vercel). The
+steps are in [DEPLOYMENT-GUIDE.md §11](docs/06-delivery/DEPLOYMENT-GUIDE.md#11-deployment-not-done-dec-072).
 
 ## My AI Usage
 
