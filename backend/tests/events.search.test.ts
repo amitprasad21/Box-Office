@@ -10,7 +10,7 @@ import {
   insertDeletedEvent,
   insertStartedEvent,
 } from './helpers/factories.js';
-import { expectError } from './helpers/expectError.js';
+import { detailFields, expectError } from './helpers/expectError.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -119,5 +119,57 @@ describe('GET /api/events/search: combined filters, visibility and paging (BR-15
 
   it('returns 401 without a token', async () => {
     expectError(await request(createApp()).get('/api/events/search'), 401, 'UNAUTHENTICATED');
+  });
+});
+
+describe('GET /api/events/search: strict query (DEC-058, DEC-063)', () => {
+  it.each([
+    ['sort=name', 'sort'],
+    ['includePast=true', 'includePast'],
+    ['category=OPERA', 'category'],
+    ['category=concert', 'category'],
+    ['from=yesterday', 'from'],
+    ['to=2027-01-16T14:00:00', 'to'],
+    ['minPriceCents=-1', 'minPriceCents'],
+    ['minPriceCents=1.5', 'minPriceCents'],
+    ['maxPriceCents=10000001', 'maxPriceCents'],
+    ['pageSize=51', 'pageSize'],
+    ['minPriceCents=500&maxPriceCents=100', 'minPriceCents'],
+    ['from=2027-02-01T00:00:00Z&to=2027-01-01T00:00:00Z', 'from'],
+    [`name=${'x'.repeat(121)}`, 'name'],
+  ])('rejects %s with 400 naming the field', async (query, field) => {
+    const res = await search(`?${query}`);
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toContain(field);
+  });
+
+  it('accepts equal bounds: from = to and minPriceCents = maxPriceCents', async () => {
+    const t = await hoursFromNow(2);
+    await createUpcomingEvent({ name: 'exact', startsAt: t, ticketPriceCents: 700 });
+    const iso = t.toISOString();
+    expect(await searchNames(`?from=${iso}&to=${iso}&minPriceCents=700&maxPriceCents=700`)).toEqual(
+      ['exact'],
+    );
+  });
+
+  it('treats empty or whitespace-only values as absent', async () => {
+    await createUpcomingEvent({ name: 'One' });
+    await createUpcomingEvent({ name: 'Two' });
+    const blank = '?name=&venue=%20%20&category=&from=&to=&minPriceCents=&maxPriceCents=';
+    expect(await searchNames(blank)).toEqual(['One', 'Two']);
+  });
+
+  it('is not parsed as /:id', async () => {
+    const res = await search('');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ items: [], total: 0 });
+  });
+
+  it('treats an injection string as a literal', async () => {
+    await createUpcomingEvent();
+    await createUpcomingEvent();
+    const res = await search(`?name=${encodeURIComponent("' OR 1=1 --")}`);
+    expect(res.status).toBe(200);
+    expect((res.body as EventPage).items).toEqual([]);
   });
 });
