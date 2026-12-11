@@ -82,3 +82,6 @@ export const paginationShape = {
 export const listEventsQuerySchema = z.strictObject(paginationShape);
 
 export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
+
+/** The parsed page and pageSize, shared by list and search. */
+export type Pagination = Pick<ListEventsQuery, 'page' | 'pageSize'>;

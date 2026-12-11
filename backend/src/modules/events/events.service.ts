@@ -1,8 +1,8 @@
-import type { Event } from '@prisma/client';
+import type { Event, Prisma } from '@prisma/client';
 import { dbNow } from '../../db/dbNow.js';
 import { prisma } from '../../db/prisma.js';
 import { validationError } from '../../errors/AppError.js';
-import type { CreateEventInput, ListEventsQuery } from './events.schemas.js';
+import type { CreateEventInput, ListEventsQuery, Pagination } from './events.schemas.js';
 
 const pastStartsAt = () =>
   validationError('Request validation failed.', [
@@ -23,10 +23,16 @@ export interface EventPage {
   total: number;
 }
 
-/** Upcoming, non-deleted events by startsAt ascending; sold-out ones included (BR-14). */
-export async function listEvents({ page, pageSize }: ListEventsQuery): Promise<EventPage> {
-  const now = await dbNow();
-  const where = { deletedAt: null, startsAt: { gt: now } };
+/** Visible to customers: not deleted and not yet started (BR-14, DEC-021). */
+export function upcomingWhere(now: Date): Prisma.EventWhereInput {
+  return { deletedAt: null, startsAt: { gt: now } };
+}
+
+/** One page sorted by startsAt ascending, with the total over the same filter (DEC-024). */
+async function findPage(
+  where: Prisma.EventWhereInput,
+  { page, pageSize }: Pagination,
+): Promise<EventPage> {
   const [items, total] = await Promise.all([
     prisma.event.findMany({
       where,
@@ -37,4 +43,9 @@ export async function listEvents({ page, pageSize }: ListEventsQuery): Promise<E
     prisma.event.count({ where }),
   ]);
   return { items, page, pageSize, total };
+}
+
+/** Upcoming, non-deleted events by startsAt ascending; sold-out ones included (BR-14). */
+export async function listEvents(query: ListEventsQuery): Promise<EventPage> {
+  return findPage(upcomingWhere(await dbNow()), query);
 }
