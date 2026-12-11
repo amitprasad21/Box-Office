@@ -1,0 +1,43 @@
+# Render Blueprint for the Box Office API and its Postgres 16 database
+# (DEPLOYMENT-GUIDE.md section 11.1, DEC-066). Untested until the P9 deployment.
+# Secrets are declared by name only (sync: false): set them in the Render dashboard,
+# never in the repository. The SPA is deployed separately on Vercel (section 11.2).
+services:
+  - type: web
+    name: box-office-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    # NODE_ENV=production is set below, so plain `npm ci` would skip devDependencies
+    # (TypeScript, Prisma CLI) and the build would fail; include them explicitly.
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    # The free plan has no pre-deploy step, so migrations run before the server starts.
+    startCommand: npx prisma migrate deploy && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: box-office-db
+          property: connectionString
+      - key: JWT_SECRET
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # One proxy hop so express-rate-limit sees the client IP (DEC-060).
+      - key: TRUST_PROXY
+        value: "1"
+      # PORT is provided by Render; the server reads it.
+
+databases:
+  - name: box-office-db
+    databaseName: event_booking
+    plan: free
+    postgresMajorVersion: "16"
+    # Internal connections only.
+    ipAllowList: []
