@@ -4,6 +4,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
+import { dbNow } from './helpers/db.js';
 import { EVENT_KEYS, type EventBody } from './helpers/events.js';
 import { detailFields, expectError } from './helpers/expectError.js';
 import {
@@ -12,6 +13,7 @@ import {
   createUpcomingEvent,
   createUser,
   insertDeletedEvent,
+  insertStartedEvent,
 } from './helpers/factories.js';
 
 const DAY_MS = 24 * 3_600_000;
@@ -157,5 +159,35 @@ describe('PUT /api/events/:id: existence (BR-13, DEC-059)', () => {
     const res = await putAsAdmin(deleted.id, updateBody(deleted, { name: 'Changed' }));
     expectError(res, 404, 'NOT_FOUND');
     expect(await prisma.event.findUniqueOrThrow({ where: { id: deleted.id } })).toEqual(deleted);
+  });
+});
+
+describe('PUT /api/events/:id: started events are read-only (BR-07, DEC-059)', () => {
+  it('returns 409 EVENT_STARTED for a valid body and leaves the event unchanged', async () => {
+    const started = await insertStartedEvent();
+    const future = new Date((await dbNow()).getTime() + DAY_MS).toISOString();
+    const res = await putAsAdmin(started.id, updateBody(started, { startsAt: future }));
+    expectError(res, 409, 'EVENT_STARTED');
+    expect(await prisma.event.findUniqueOrThrow({ where: { id: started.id } })).toEqual(started);
+  });
+
+  it('returns 409 EVENT_STARTED, not 400, when the body also has a past startsAt', async () => {
+    const started = await insertStartedEvent();
+    const past = new Date((await dbNow()).getTime() - DAY_MS).toISOString();
+    const res = await putAsAdmin(started.id, updateBody(started, { startsAt: past }));
+    expectError(res, 409, 'EVENT_STARTED');
+  });
+
+  it('returns 409 EVENT_STARTED, not EVENT_CODE_TAKEN, for a duplicate code', async () => {
+    await createUpcomingEvent({ code: 'TAKEN-1' });
+    const started = await insertStartedEvent();
+    const res = await putAsAdmin(started.id, updateBody(started, { code: 'TAKEN-1' }));
+    expectError(res, 409, 'EVENT_STARTED');
+  });
+
+  it('still returns 400 for a schema error on a started event', async () => {
+    const started = await insertStartedEvent();
+    const res = await putAsAdmin(started.id, updateBody(started, { name: '' }));
+    expectError(res, 400, 'VALIDATION_ERROR');
   });
 });
