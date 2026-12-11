@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
 
@@ -9,6 +9,8 @@ export interface DialogProps {
   /** Called for Escape and the Close button (never while busy) and never for backdrop clicks. */
   onClose: () => void;
   title: ReactNode;
+  /** When given, the title h2 gets tabIndex -1 so focus can move to it (e.g. a success state). */
+  titleRef?: Ref<HTMLHeadingElement>;
   size?: DialogSize;
   /** Request in flight: Escape and Close are blocked so the outcome is never hidden. */
   busy?: boolean;
@@ -43,6 +45,7 @@ export function Dialog({
   open,
   onClose,
   title,
+  titleRef,
   size = 'md',
   busy = false,
   initialFocusRef,
@@ -123,6 +126,8 @@ export function Dialog({
     >
       <header className="flex items-start justify-between gap-4 p-6">
         <h2
+          ref={titleRef}
+          tabIndex={titleRef ? -1 : undefined}
           id={titleId}
           className={
             size === 'sm'

@@ -415,6 +415,52 @@
   transition-delay: 150ms;
 }
 
+/* M9: success check (10-success-check). The wrapper bobs, blurs and fades in; the icon
+   rotates; the path draws (Check path length ≈ 22.6, so 24 covers it). */
+.t-success-check {
+  display: inline-flex;
+  opacity: 0;
+  transform: translateY(var(--check-y-amount));
+  filter: blur(var(--check-blur-from));
+  transition:
+    opacity var(--check-opacity-dur) var(--check-ease-opacity),
+    transform var(--check-bob-dur) var(--check-ease-bob),
+    filter var(--check-blur-dur) var(--check-ease-out);
+}
+.t-success-check svg {
+  transform: rotate(var(--check-rotate-from));
+  transition: transform var(--check-rotate-dur) var(--check-ease-rotate);
+}
+.t-success-check path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset var(--check-path-dur) var(--check-ease-path) var(--check-path-delay);
+}
+.t-success-check[data-state='in'] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+.t-success-check[data-state='in'] svg {
+  transform: none;
+}
+.t-success-check[data-state='in'] path {
+  stroke-dashoffset: 0;
+}
+
+/* M10: the success stub fades in as it replaces the form */
+.t-success-panel {
+  animation: t-panel-in var(--duration-fast) var(--ease-smooth-out) both;
+}
+@keyframes t-panel-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .t-modal,
   .t-modal::backdrop,
@@ -429,6 +475,15 @@
   }
   .t-refetch {
     transition-duration: 0ms;
+  }
+  /* The check appears fully drawn and static. */
+  .t-success-check,
+  .t-success-check svg,
+  .t-success-check path {
+    transition: none;
+  }
+  .t-success-panel {
+    animation: none;
   }
 }
 
@@ -496,4 +551,53 @@
   width: 2px;
   background: radial-gradient(circle, var(--color-line) 1px, transparent 1.25px) 50% 0 / 2px 8px
     repeat-y;
+}
+
+/* Booking card: vertical below md, horizontal (stub on the right) from md (§12.1). */
+.ticket--vh {
+  --cut-y: calc(100% - var(--stub-size));
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut-y), #0000 calc(100% - 0.5px), #000) left /
+      51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut-y), #0000 calc(100% - 0.5px), #000)
+      right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut-y), #0000 calc(100% - 0.5px), #000) left /
+      51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut-y), #0000 calc(100% - 0.5px), #000)
+      right / 51% 100% no-repeat;
+}
+.ticket--vh .ticket__perforation {
+  position: absolute;
+  inset-inline: var(--notch);
+  top: calc(100% - var(--stub-size) - 1px);
+  height: 2px;
+  background: radial-gradient(circle, var(--color-line) 1px, transparent 1.25px) 0 50% / 8px 2px
+    repeat-x;
+}
+@media (min-width: 48rem) {
+  .ticket--vh {
+    --stub-size: 11rem;
+    --cut-x: calc(100% - var(--stub-size));
+    -webkit-mask:
+      radial-gradient(circle var(--notch) at var(--cut-x) 0, #0000 calc(100% - 0.5px), #000) top /
+        100% 51% no-repeat,
+      radial-gradient(circle var(--notch) at var(--cut-x) 100%, #0000 calc(100% - 0.5px), #000)
+        bottom / 100% 51% no-repeat;
+    mask:
+      radial-gradient(circle var(--notch) at var(--cut-x) 0, #0000 calc(100% - 0.5px), #000) top /
+        100% 51% no-repeat,
+      radial-gradient(circle var(--notch) at var(--cut-x) 100%, #0000 calc(100% - 0.5px), #000)
+        bottom / 100% 51% no-repeat;
+  }
+  .ticket--vh .ticket__perforation {
+    inset-inline: auto;
+    inset-block: var(--notch);
+    top: var(--notch);
+    left: calc(100% - var(--stub-size) - 1px);
+    width: 2px;
+    height: auto;
+    background: radial-gradient(circle, var(--color-line) 1px, transparent 1.25px) 50% 0 / 2px 8px
+      repeat-y;
+  }
 }
