@@ -5,7 +5,13 @@ import { prisma } from '../src/db/prisma.js';
 import { dbNow } from './helpers/db.js';
 import { detailFields, expectError } from './helpers/expectError.js';
 import { EVENT_KEYS, type EventBody } from './helpers/events.js';
-import { authHeader, buildEventInput, createAdmin, createUser } from './helpers/factories.js';
+import {
+  authHeader,
+  buildEventInput,
+  createAdmin,
+  createUser,
+  insertDeletedEvent,
+} from './helpers/factories.js';
 
 async function createAsAdmin(body: object) {
   const admin = await createAdmin();
@@ -47,9 +53,7 @@ describe('POST /api/events: happy path (REQ-06, REQ-15, BR-11)', () => {
   it('returns startsAt in ISO UTC when given with an offset', async () => {
     const input = await buildEventInput();
     const utc = new Date(input.startsAt);
-    const withOffset = new Date(utc.getTime() + 330 * 60_000)
-      .toISOString()
-      .replace('Z', '+05:30');
+    const withOffset = new Date(utc.getTime() + 330 * 60_000).toISOString().replace('Z', '+05:30');
     const res = await createAsAdmin({ ...input, startsAt: withOffset });
     expect(res.status).toBe(201);
     expect((res.body as EventBody).startsAt).toBe(utc.toISOString());
@@ -183,5 +187,42 @@ describe('POST /api/events: startsAt must be in the future by the DB clock (BR-0
     const future = new Date((await dbNow()).getTime() + 3_600_000).toISOString();
     const res = await createAsAdmin(await buildEventInput({ startsAt: future }));
     expect(res.status).toBe(201);
+  });
+});
+
+describe('POST /api/events: code uniqueness (BR-01, DEC-057)', () => {
+  it('returns 409 EVENT_CODE_TAKEN for the same code in another case or with spaces', async () => {
+    const admin = await createAdmin();
+    const app = createApp();
+    const post = async (code: string) =>
+      request(app)
+        .post('/api/events')
+        .set(authHeader(admin))
+        .send(await buildEventInput({ code }));
+
+    expect((await post('ROCK-01')).status).toBe(201);
+    expectError(await post('ROCK-01'), 409, 'EVENT_CODE_TAKEN');
+    expectError(await post(' rock-01 '), 409, 'EVENT_CODE_TAKEN');
+    expect(await prisma.event.count({ where: { code: 'ROCK-01' } })).toBe(1);
+  });
+
+  it('keeps the code of a soft-deleted event reserved', async () => {
+    await insertDeletedEvent({ code: 'ROCK-01' });
+    const res = await createAsAdmin(await buildEventInput({ code: 'rock-01' }));
+    expectError(res, 409, 'EVENT_CODE_TAKEN');
+  });
+
+  it('lets exactly one of two parallel creates with the same code win (TC-CONC-EVT-02)', async () => {
+    const admin = await createAdmin();
+    const app = createApp();
+    const body = await buildEventInput({ code: 'PAR-01' });
+    const responses = await Promise.all(
+      [1, 2].map(() => request(app).post('/api/events').set(authHeader(admin)).send(body)),
+    );
+    const statuses = responses.map((res) => res.status).sort();
+    expect(statuses).toEqual([201, 409]);
+    const loser = responses.find((res) => res.status === 409);
+    if (loser) expectError(loser, 409, 'EVENT_CODE_TAKEN');
+    expect(await prisma.event.count({ where: { code: 'PAR-01' } })).toBe(1);
   });
 });
