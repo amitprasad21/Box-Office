@@ -1,9 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import type { Event, User } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
-import { authHeader, createUpcomingEvent, createUser } from './helpers/factories.js';
+import { detailFields, expectError } from './helpers/expectError.js';
+import {
+  authHeader,
+  createAdmin,
+  createUpcomingEvent,
+  createUser,
+  insertStartedEvent,
+} from './helpers/factories.js';
 import { expectInventoryInvariant } from './helpers/invariant.js';
 
 interface BookingBody {
@@ -96,5 +104,104 @@ describe('POST /api/bookings/:id/cancel: happy path (REQ-14, BR-05)', () => {
     await cancel(alice, b2.id).send({}).expect(200);
 
     expect(await seatsOf(event)).toBe(10);
+  });
+});
+
+describe('POST /api/bookings/:id/cancel: check order and ownership (DEC-059)', () => {
+  async function expectUnchanged(bookingId: string, event: Pick<Event, 'id'>, seats: number) {
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
+    expect(row.status).toBe('CONFIRMED');
+    expect(row.cancelledAt).toBeNull();
+    expect(await seatsOf(event)).toBe(seats);
+  }
+
+  it('no token → 401', async () => {
+    const alice = await createUser();
+    const event = await createUpcomingEvent({ capacity: 5 });
+    const booking = await book(alice, event, 2);
+
+    expectError(
+      await request(createApp()).post(`/api/bookings/${booking.id}/cancel`),
+      401,
+      'UNAUTHENTICATED',
+    );
+    await expectUnchanged(booking.id, event, 3);
+  });
+
+  it('TC-API-CAN-06: a malformed id → 400 [id]; an unknown id → 404', async () => {
+    const alice = await createUser();
+
+    const malformed = await cancel(alice, 'not-a-uuid');
+    expectError(malformed, 400, 'VALIDATION_ERROR');
+    expect(detailFields(malformed)).toEqual(['id']);
+    expectError(await cancel(alice, randomUUID()), 404, 'NOT_FOUND');
+  });
+
+  it('TC-API-CAN-02: another user → 403 and the booking is unchanged', async () => {
+    const alice = await createUser();
+    const bob = await createUser();
+    const event = await createUpcomingEvent({ capacity: 5 });
+    const booking = await book(alice, event, 2);
+
+    expectError(await cancel(bob, booking.id), 403, 'FORBIDDEN');
+    await expectUnchanged(booking.id, event, 3);
+  });
+
+  it('TC-API-CAN-03: an admin cannot cancel a user’s booking', async () => {
+    const alice = await createUser();
+    const admin = await createAdmin();
+    const event = await createUpcomingEvent({ capacity: 5 });
+    const booking = await book(alice, event, 2);
+
+    expectError(await cancel(admin, booking.id), 403, 'FORBIDDEN');
+    await expectUnchanged(booking.id, event, 3);
+  });
+
+  it('an admin may cancel their own booking', async () => {
+    const admin = await createAdmin();
+    const event = await createUpcomingEvent({ capacity: 5 });
+    const booking = await book(admin, event, 2);
+
+    await cancel(admin, booking.id).expect(200);
+    expect(await seatsOf(event)).toBe(5);
+  });
+
+  it('TC-API-CAN-07: ownership comes before state (401, 403, 403, 404)', async () => {
+    const alice = await createUser();
+    const bob = await createUser();
+    const event = await createUpcomingEvent({ capacity: 5 });
+    const cancelled = await book(alice, event, 1);
+    await cancel(alice, cancelled.id).expect(200);
+    const started = await insertStartedEvent({ capacity: 5, seatsAvailable: 4 });
+    const onStarted = await prisma.booking.create({
+      data: {
+        userId: alice.id,
+        eventId: started.id,
+        tickets: 1,
+        unitPriceCents: started.ticketPriceCents,
+        totalPriceCents: BigInt(started.ticketPriceCents),
+      },
+    });
+
+    expectError(
+      await request(createApp()).post('/api/bookings/not-a-uuid/cancel'),
+      401,
+      'UNAUTHENTICATED',
+    );
+    expectError(await cancel(bob, cancelled.id), 403, 'FORBIDDEN');
+    expectError(await cancel(bob, onStarted.id), 403, 'FORBIDDEN');
+    expectError(await cancel(bob, randomUUID()), 404, 'NOT_FOUND');
+  });
+
+  it('TC-API-CAN-12: a body with any field → 400 naming it, booking unchanged', async () => {
+    const alice = await createUser();
+    const event = await createUpcomingEvent({ capacity: 10 });
+    const booking = await book(alice, event, 1);
+
+    const res = await cancel(alice, booking.id).send({ reason: 'x' });
+
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toEqual(['reason']);
+    await expectUnchanged(booking.id, event, 9);
   });
 });
