@@ -33,3 +33,8 @@ export async function addSeats(req: Request<{ id: string }>, res: Response): Pro
   const event = await eventsService.addSeats(req.params.id, req.body as AddSeatsInput);
   res.status(200).json(serializeEvent(event));
 }
+
+export async function remove(req: Request<{ id: string }>, res: Response): Promise<void> {
+  await eventsService.deleteEvent(req.params.id);
+  res.status(204).end();
+}

@@ -66,3 +66,11 @@ eventsRouter.post(
   validate({ params: idParamsSchema, body: addSeatsBodySchema }),
   eventsController.addSeats,
 );
+
+eventsRouter.delete(
+  '/:id',
+  authenticate,
+  requireAdmin,
+  validate({ params: idParamsSchema }),
+  eventsController.remove,
+);

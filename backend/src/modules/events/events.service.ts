@@ -170,3 +170,16 @@ export function addSeats(id: string, { seats }: AddSeatsInput): Promise<Event> {
     return tx.event.findUniqueOrThrow({ where: { id } });
   });
 }
+
+/** Soft delete (DEC-014): the row stays, so bookings keep their history and the code stays reserved. */
+export async function deleteEvent(id: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const now = await dbNow(tx);
+    // Locks the event row; a concurrent second delete then matches 0 rows → 404.
+    const { count } = await tx.event.updateMany({
+      where: { id, deletedAt: null },
+      data: { deletedAt: now },
+    });
+    if (count === 0) throw eventNotFound();
+  });
+}
