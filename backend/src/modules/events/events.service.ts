@@ -60,22 +60,33 @@ export async function listEvents({ includePast, ...paging }: ListEventsQuery): P
   return findPage(where, paging);
 }
 
-/** Upcoming events narrowed by the filters that are present; never past or deleted ones. */
-export async function searchEvents({
-  page,
-  pageSize,
-  ...filters
-}: SearchEventsQuery): Promise<EventPage> {
-  const where: Prisma.EventWhereInput = { ...upcomingWhere(await dbNow()) };
+/** Search filters without paging. */
+export type SearchFilters = Omit<SearchEventsQuery, 'page' | 'pageSize'>;
+
+/**
+ * Pure: the upcoming, non-deleted filter plus only the filters that are present, all
+ * ANDed (BR-15). Text filters are case-insensitive contains; ranges are inclusive.
+ */
+export function buildSearchWhere(filters: SearchFilters, now: Date): Prisma.EventWhereInput {
+  const where: Prisma.EventWhereInput = upcomingWhere(now);
   if (filters.name) where.name = { contains: filters.name, mode: 'insensitive' };
   if (filters.venue) where.venue = { contains: filters.venue, mode: 'insensitive' };
   if (filters.category) where.category = filters.category;
-  // Inclusive ranges, combined with the upcoming filter (startsAt > now) by AND.
+  // A separate AND term so the date range never replaces startsAt > now.
   if (filters.from || filters.to) {
     where.AND = [{ startsAt: { gte: filters.from, lte: filters.to } }];
   }
   if (filters.minPriceCents !== undefined || filters.maxPriceCents !== undefined) {
     where.ticketPriceCents = { gte: filters.minPriceCents, lte: filters.maxPriceCents };
   }
-  return findPage(where, { page, pageSize });
+  return where;
+}
+
+/** Upcoming events narrowed by the filters that are present; never past or deleted ones. */
+export async function searchEvents({
+  page,
+  pageSize,
+  ...filters
+}: SearchEventsQuery): Promise<EventPage> {
+  return findPage(buildSearchWhere(filters, await dbNow()), { page, pageSize });
 }
