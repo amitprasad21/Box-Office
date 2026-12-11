@@ -84,7 +84,7 @@ export function BookingsPage() {
   return (
     <div className="mx-auto max-w-page px-4 pt-8 pb-12 md:px-6 lg:pt-16">
       <div className="mx-auto max-w-3xl">
-        <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-6">
           <h1 className="font-display text-display-lg">My bookings</h1>
           <p className="text-body-sm text-ink-muted tabular">
             {count > 0 ? `${formatCount(count)} ${count === 1 ? 'booking' : 'bookings'}` : ''}

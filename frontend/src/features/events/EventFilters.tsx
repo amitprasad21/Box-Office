@@ -143,7 +143,8 @@ export function EventFilters({ applied, onSubmit, onClear, serverError }: EventF
         aria-expanded={open}
         aria-controls={formId}
         onClick={() => setOpen((current) => !current)}
-        className="mb-3 w-full justify-between sm:hidden"
+        // `!` beats the base justify-center: label left, chevron right (DESIGN-SYSTEM §13.17).
+        className={`w-full justify-between! sm:hidden ${open ? 'mb-3' : ''}`}
       >
         {activeCount > 0 ? `Filters (${activeCount} active)` : 'Filters'}
         <ChevronDown
