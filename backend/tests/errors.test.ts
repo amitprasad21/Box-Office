@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import express from 'express';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createApp } from '../src/app.js';
 import { AppError } from '../src/errors/AppError.js';
@@ -145,5 +145,39 @@ describe('Prisma unique violations (P2002)', () => {
       clientVersion: Prisma.prismaVersion.client,
     });
     expectError(await request(appThrowing(error)).get('/boom'), 500, 'INTERNAL_ERROR');
+  });
+});
+
+describe('other client errors are not 500s (review of T-P1.11)', () => {
+  it('an unsupported JSON charset → 400 VALIDATION_ERROR on body', async () => {
+    const res = await request(createApp())
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json; charset=latin1')
+      .send('{}');
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toEqual(['body']);
+  });
+
+  it('an unsupported Content-Encoding → 400 VALIDATION_ERROR on body', async () => {
+    const res = await request(createApp())
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .set('Content-Encoding', 'br-unknown')
+      .send('{}');
+    expectError(res, 400, 'VALIDATION_ERROR');
+  });
+
+  it('any other error carrying a 4xx status → 400 VALIDATION_ERROR, not 500', async () => {
+    const error = Object.assign(new URIError('Failed to decode param'), { status: 400 });
+    expectError(await request(appThrowing(error)).get('/boom'), 400, 'VALIDATION_ERROR');
+  });
+
+  it('hands over to Express when the response has already started', () => {
+    const err = new Error('late');
+    const res = { headersSent: true, status: vi.fn() };
+    const next = vi.fn();
+    errorHandler(err, {} as never, res as never, next);
+    expect(next).toHaveBeenCalledWith(err);
+    expect(res.status).not.toHaveBeenCalled();
   });
 });
