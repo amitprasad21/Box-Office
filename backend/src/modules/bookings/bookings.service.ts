@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
-import { conflict, notFound } from '../../errors/AppError.js';
+import { conflict, notFound, type AppError } from '../../errors/AppError.js';
 
 /** The database clock, read once per transaction (DEC-056). */
 async function dbNow(tx: Prisma.TransactionClient): Promise<Date> {
@@ -19,6 +19,25 @@ const eventSummarySelect = {
 } satisfies Prisma.EventSelect;
 
 /**
+ * Picks the error after the conditional decrement matched no row. It only chooses the
+ * message, never whether a booking happens, so it needs no lock (INVENTORY 4.3).
+ * Order: 404 → EVENT_STARTED → INSUFFICIENT_SEATS.
+ */
+async function diagnoseBookingFailure(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  now: Date,
+): Promise<AppError> {
+  const event = await tx.event.findUnique({
+    where: { id: eventId },
+    select: { deletedAt: true, startsAt: true },
+  });
+  if (!event || event.deletedAt) return notFound('Event not found.');
+  if (event.startsAt <= now) return conflict('EVENT_STARTED', 'This event has already started.');
+  return conflict('INSUFFICIENT_SEATS', 'Not enough seats available.');
+}
+
+/**
  * Books tickets in one transaction: a conditional decrement guards seats, start time and
  * deletion in a single statement, then the booking row freezes the price (DEC-008, DEC-015).
  */
@@ -35,15 +54,7 @@ export async function bookTickets(userId: string, eventId: string, tickets: numb
       },
       data: { seatsAvailable: { decrement: tickets } },
     });
-    if (count === 0) {
-      const event = await tx.event.findUnique({
-        where: { id: eventId },
-        select: { deletedAt: true, startsAt: true },
-      });
-      if (!event || event.deletedAt) throw notFound('Event not found.');
-      if (event.startsAt <= now) throw conflict('EVENT_STARTED', 'This event has already started.');
-      throw conflict('INSUFFICIENT_SEATS', 'Not enough seats available.');
-    }
+    if (count === 0) throw await diagnoseBookingFailure(tx, eventId, now); // rolls back
 
     // We hold the event row lock, so the price cannot change before commit.
     const { ticketPriceCents } = await tx.event.findUniqueOrThrow({
