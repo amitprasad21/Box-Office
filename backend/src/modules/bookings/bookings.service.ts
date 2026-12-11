@@ -84,3 +84,43 @@ export async function listMyBookings(userId: string) {
     include: { event: { select: eventSummarySelect } },
   });
 }
+
+/**
+ * Cancels a booking and restores its seats in one transaction (BR-05). Every transaction
+ * that touches both tables locks the event row before any booking row (DEC-056).
+ */
+export async function cancelBooking(userId: string, bookingId: string) {
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    select: { userId: true, eventId: true, tickets: true },
+  });
+  if (!booking) throw notFound('Booking not found.');
+
+  return prisma.$transaction(async (tx) => {
+    const now = await dbNow(tx);
+
+    // 1. Lock the event row first with a no-op update (seatsAvailable = seatsAvailable).
+    await tx.event.update({
+      where: { id: booking.eventId },
+      data: { seatsAvailable: { increment: 0 } },
+    });
+
+    // 2. The guard and the write are one statement.
+    const { count } = await tx.booking.updateMany({
+      where: { id: bookingId, status: 'CONFIRMED', event: { startsAt: { gt: now } } },
+      data: { status: 'CANCELLED', cancelledAt: now },
+    });
+    if (count === 0) throw conflict('ALREADY_CANCELLED', 'This booking is already cancelled.');
+
+    // 3. Restore the seats in the same transaction.
+    await tx.event.update({
+      where: { id: booking.eventId },
+      data: { seatsAvailable: { increment: booking.tickets } },
+    });
+
+    return tx.booking.findUniqueOrThrow({
+      where: { id: bookingId },
+      include: { event: { select: eventSummarySelect } },
+    });
+  });
+}

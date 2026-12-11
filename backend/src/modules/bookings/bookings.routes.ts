@@ -17,3 +17,10 @@ bookingsRouter.post(
 );
 
 bookingsRouter.get('/bookings/me', authenticate, bookingsController.listMine);
+
+bookingsRouter.post(
+  '/bookings/:id/cancel',
+  authenticate,
+  validate({ params: idParamsSchema }),
+  bookingsController.cancel,
+);
