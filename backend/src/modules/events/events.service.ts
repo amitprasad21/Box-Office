@@ -7,6 +7,7 @@ import type {
   ListEventsQuery,
   Pagination,
   SearchEventsQuery,
+  UpdateEventInput,
 } from './events.schemas.js';
 
 const pastStartsAt = () =>
@@ -97,4 +98,11 @@ export async function searchEvents({
   ...filters
 }: SearchEventsQuery): Promise<EventPage> {
   return findPage(buildSearchWhere(filters, await dbNow()), { page, pageSize });
+}
+
+/** Replaces an event's detail fields; never writes capacity or seatsAvailable (BR-09). */
+export function updateEvent(id: string, input: UpdateEventInput): Promise<Event> {
+  return prisma.$transaction(async (tx) => {
+    return tx.event.update({ where: { id }, data: input });
+  });
 }

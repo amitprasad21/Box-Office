@@ -70,6 +70,11 @@ export const createEventBodySchema = z.strictObject({
 
 export type CreateEventInput = z.infer<typeof createEventBodySchema>;
 
+/** PUT is a full replacement of the details; capacity and seatsAvailable are 400 (DEC-013). */
+export const updateEventBodySchema = z.strictObject(eventDetailsShape);
+
+export type UpdateEventInput = z.infer<typeof updateEventBodySchema>;
+
 const positiveInt = (max?: number) => {
   const base = z.coerce
     .number({ error: 'Must be a whole number.' })

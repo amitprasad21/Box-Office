@@ -2,11 +2,13 @@ import { Router, type RequestHandler } from 'express';
 import { authenticate } from '../../middleware/authenticate.js';
 import { requireAdmin } from '../../middleware/requireAdmin.js';
 import { validate } from '../../middleware/validate.js';
+import { idParamsSchema } from '../shared/schemas.js';
 import * as eventsController from './events.controller.js';
 import {
   createEventBodySchema,
   listEventsQuerySchema,
   searchEventsQuerySchema,
+  updateEventBodySchema,
 } from './events.schemas.js';
 
 // Chain per route: authenticate → requireAdmin (admin routes) → validate → controller,
@@ -46,4 +48,12 @@ eventsRouter.get(
   authenticate,
   validate({ query: searchEventsQuerySchema }),
   eventsController.search,
+);
+
+eventsRouter.put(
+  '/:id',
+  authenticate,
+  requireAdmin,
+  validate({ params: idParamsSchema, body: updateEventBodySchema }),
+  eventsController.update,
 );
