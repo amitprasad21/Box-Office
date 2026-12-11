@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { apiRequest } from './api';
-import { fetchCall, stubFetch } from '../test/fetchStub';
+import { ApiError, NetworkError, apiRequest } from './api';
+import { errorBody, fetchCall, stubFetch } from '../test/fetchStub';
 
 describe('apiRequest: request building (TC-UNIT-UI-07)', () => {
   it('prefixes the path with /api when VITE_API_URL is empty', async () => {
@@ -91,5 +91,85 @@ describe('apiRequest: request building (TC-UNIT-UI-07)', () => {
     stubFetch({ status: 204 });
 
     await expect(apiRequest('/events/e1', { method: 'DELETE' })).resolves.toBeUndefined();
+  });
+});
+
+describe('apiRequest: errors (TC-UNIT-UI-07)', () => {
+  it('throws ApiError with status, code and message from the envelope', async () => {
+    stubFetch({
+      status: 409,
+      body: errorBody('INSUFFICIENT_SEATS', 'Only 3 seats are available.'),
+    });
+
+    const error = await apiRequest('/events/e1/book', {
+      method: 'POST',
+      body: { tickets: 4 },
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 409,
+      code: 'INSUFFICIENT_SEATS',
+      message: 'Only 3 seats are available.',
+      details: [],
+    });
+  });
+
+  it('keeps VALIDATION_ERROR details', async () => {
+    const details = [{ field: 'tickets', message: 'Tickets must be at least 1.' }];
+    stubFetch({
+      status: 400,
+      body: errorBody('VALIDATION_ERROR', 'Request validation failed.', details),
+    });
+
+    await expect(apiRequest('/events/e1/book', { method: 'POST', body: {} })).rejects.toMatchObject(
+      {
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        details,
+      },
+    );
+  });
+
+  it('maps a non-envelope error (HTML 502 from a proxy) to INTERNAL_ERROR', async () => {
+    stubFetch({
+      status: 502,
+      text: '<html><body>Bad gateway</body></html>',
+      contentType: 'text/html',
+    });
+
+    const error = await apiRequest('/events').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 502, code: 'INTERNAL_ERROR' });
+    expect((error as ApiError).message).not.toContain('<html>');
+  });
+
+  it('maps a JSON error without the envelope shape to INTERNAL_ERROR', async () => {
+    stubFetch({ status: 500, body: { message: 'boom' } });
+
+    await expect(apiRequest('/events')).rejects.toMatchObject({
+      status: 500,
+      code: 'INTERNAL_ERROR',
+    });
+  });
+
+  it('throws NetworkError when fetch rejects', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')),
+    );
+
+    const error = await apiRequest('/events').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(NetworkError);
+    expect(error).not.toBeInstanceOf(ApiError);
+  });
+
+  it('rethrows an abort unchanged so query cancellation is not reported as a network failure', async () => {
+    const abort = new DOMException('The operation was aborted.', 'AbortError');
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(abort));
+
+    await expect(apiRequest('/events')).rejects.toBe(abort);
   });
 });
