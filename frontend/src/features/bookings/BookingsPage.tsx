@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import type { Booking } from '../../lib/api';
 import { formatCount } from '../../lib/format';
-import { BookingCard } from './BookingCard';
+import { BookingCard, bookingHeadingId } from './BookingCard';
 import { BookingCardSkeleton } from './BookingCardSkeleton';
+import { CancelBookingDialog } from './CancelBookingDialog';
 import { useMyBookings } from './useMyBookings';
 
 const listClass = 'flex flex-col gap-6';
@@ -15,6 +17,17 @@ export function BookingsPage() {
   const { data, isPending, isFetching } = query;
   // Cards that replace the skeleton get the M6 reveal; cached data renders as is.
   const [reveal] = useState(isPending);
+
+  // Cancel dialog host; a new session remounts the dialog with fresh state.
+  const [cancelling, setCancelling] = useState<{ booking: Booking; session: number } | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const headingRef = useRef<HTMLElement | null>(null);
+
+  function openCancel(booking: Booking) {
+    headingRef.current = document.getElementById(bookingHeadingId(booking.id));
+    setCancelling((current) => ({ booking, session: (current?.session ?? 0) + 1 }));
+    setCancelOpen(true);
+  }
 
   let content;
   if (isPending) {
@@ -59,7 +72,7 @@ export function BookingsPage() {
           <BookingCard
             key={booking.id}
             booking={booking}
-            onCancel={() => {}}
+            onCancel={openCancel}
             className={reveal ? 'reveal-enter' : undefined}
           />
         ))}
@@ -79,6 +92,15 @@ export function BookingsPage() {
         </div>
         {content}
       </div>
+      {cancelling && (
+        <CancelBookingDialog
+          key={cancelling.session}
+          booking={cancelling.booking}
+          open={cancelOpen}
+          onClose={() => setCancelOpen(false)}
+          returnFocusRef={headingRef}
+        />
+      )}
     </div>
   );
 }

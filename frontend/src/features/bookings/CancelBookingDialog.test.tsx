@@ -92,7 +92,8 @@ describe('CancelBookingDialog (T-P6.11)', () => {
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(copy);
     expect(dialog.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument();
-    expect(dialog.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    // The header X is also named "Close"; the footer adds the second one.
+    expect(dialog.getAllByRole('button', { name: 'Close' })).toHaveLength(2);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     expect(fetchCall(fetchMock, 2).url).toBe('/api/bookings/me');
   });
