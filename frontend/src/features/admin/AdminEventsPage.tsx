@@ -4,8 +4,20 @@ import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import type { Event } from '../../lib/api';
 import { AdminEventTable, rowHeaderId } from './AdminEventTable';
+import { EventFormDialog } from './EventFormDialog';
 import { useAdminEvents } from './useAdminEvents';
+
+type DialogTarget = { kind: 'create' } | { kind: 'edit' | 'addSeats' | 'delete'; event: Event };
+
+/** The dialog stays mounted while it closes so its animation and focus return can run. */
+interface DialogHost {
+  target: DialogTarget;
+  open: boolean;
+  /** Remounts the dialog on every opening, so each one starts with fresh state. */
+  session: number;
+}
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const eventCount = (n: number) => `${plural(n, 'event', 'events')}, including past`;
@@ -41,6 +53,11 @@ export function AdminEventsPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [announcement, setAnnouncement] = useState('');
   const pendingFocusId = useRef<string | null>(null);
+  const [dialog, setDialog] = useState<DialogHost | null>(null);
+
+  const openDialog = (target: DialogTarget) =>
+    setDialog((current) => ({ target, open: true, session: (current?.session ?? 0) + 1 }));
+  const closeDialog = () => setDialog((current) => current && { ...current, open: false });
 
   const events = query.data?.pages.flatMap((page) => page.items) ?? [];
   const total = query.data?.pages[0]?.total;
@@ -65,7 +82,12 @@ export function AdminEventsPage() {
   }
 
   const newEventButton = (
-    <Button icon={<CirclePlus size={16} strokeWidth={1.75} aria-hidden="true" />}>New event</Button>
+    <Button
+      icon={<CirclePlus size={16} strokeWidth={1.75} aria-hidden="true" />}
+      onClick={() => openDialog({ kind: 'create' })}
+    >
+      New event
+    </Button>
   );
 
   let content;
@@ -154,6 +176,15 @@ export function AdminEventsPage() {
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
+      {dialog?.target.kind === 'create' && (
+        <EventFormDialog
+          key={dialog.session}
+          mode="create"
+          open={dialog.open}
+          onClose={closeDialog}
+          returnFocusRef={headingRef}
+        />
+      )}
     </div>
   );
 }
