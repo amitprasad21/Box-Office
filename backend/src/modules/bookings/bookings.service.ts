@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
-import { conflict } from '../../errors/AppError.js';
+import { conflict, notFound } from '../../errors/AppError.js';
 
 /** The database clock, read once per transaction (DEC-056). */
 async function dbNow(tx: Prisma.TransactionClient): Promise<Date> {
@@ -35,7 +35,14 @@ export async function bookTickets(userId: string, eventId: string, tickets: numb
       },
       data: { seatsAvailable: { decrement: tickets } },
     });
-    if (count === 0) throw conflict('INSUFFICIENT_SEATS', 'Not enough seats available.');
+    if (count === 0) {
+      const event = await tx.event.findUnique({
+        where: { id: eventId },
+        select: { deletedAt: true },
+      });
+      if (!event || event.deletedAt) throw notFound('Event not found.');
+      throw conflict('INSUFFICIENT_SEATS', 'Not enough seats available.');
+    }
 
     // We hold the event row lock, so the price cannot change before commit.
     const { ticketPriceCents } = await tx.event.findUniqueOrThrow({
