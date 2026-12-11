@@ -11,8 +11,9 @@ services:
     # NODE_ENV=production is set below, so plain `npm ci` would skip devDependencies
     # (TypeScript, Prisma CLI) and the build would fail; include them explicitly.
     buildCommand: npm ci --include=dev && npx prisma generate && npm run build
-    # The free plan has no pre-deploy step, so migrations run before the server starts.
-    startCommand: npx prisma migrate deploy && npm start
+    # The free plan has no pre-deploy step or shell, so migrations and the idempotent
+    # seed (admin from ADMIN_EMAIL/ADMIN_PASSWORD plus demo events) run before start.
+    startCommand: npx prisma migrate deploy && npm run seed && npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
