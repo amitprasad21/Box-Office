@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, NetworkError, apiRequest, setOnUnauthenticated } from './api';
+import {
+  ApiError,
+  NetworkError,
+  apiRequest,
+  buildQuery,
+  fieldErrors,
+  setOnUnauthenticated,
+} from './api';
 import { errorBody, fetchCall, stubFetch } from '../test/fetchStub';
 
 describe('apiRequest: request building (TC-UNIT-UI-07)', () => {
@@ -210,5 +217,52 @@ describe('apiRequest: 401 handling (TC-UNIT-UI-08, DEC-060)', () => {
 
     await expect(apiRequest('/events?includePast=true')).rejects.toMatchObject({ status: 403 });
     expect(onUnauthenticated).not.toHaveBeenCalled();
+  });
+});
+
+describe('fieldErrors', () => {
+  it('maps VALIDATION_ERROR details to { field: message }, keeping the first per field', () => {
+    const error = new ApiError(400, 'VALIDATION_ERROR', 'Request validation failed.', [
+      { field: 'name', message: 'Name is required.' },
+      { field: 'email', message: 'Enter a valid email address.' },
+      { field: 'name', message: 'Name is too long.' },
+    ]);
+
+    expect(fieldErrors(error)).toEqual({
+      name: 'Name is required.',
+      email: 'Enter a valid email address.',
+    });
+  });
+
+  it('returns an empty object for other errors', () => {
+    expect(fieldErrors(new ApiError(409, 'EMAIL_TAKEN', 'Taken.'))).toEqual({});
+    expect(fieldErrors(new NetworkError())).toEqual({});
+    expect(fieldErrors(new Error('x'))).toEqual({});
+    expect(fieldErrors(undefined)).toEqual({});
+  });
+});
+
+describe('buildQuery', () => {
+  it('returns an empty string when nothing is set', () => {
+    expect(buildQuery({})).toBe('');
+    expect(buildQuery({ name: undefined, venue: '', category: null })).toBe('');
+  });
+
+  it('omits undefined, null and empty values and keeps the order given', () => {
+    expect(
+      buildQuery({ category: 'CONCERT', name: '', venue: undefined, page: 1, pageSize: 12 }),
+    ).toBe('?category=CONCERT&page=1&pageSize=12');
+  });
+
+  it('keeps zero and false', () => {
+    expect(buildQuery({ minPriceCents: 0, includePast: false })).toBe(
+      '?minPriceCents=0&includePast=false',
+    );
+  });
+
+  it('encodes user input with URLSearchParams', () => {
+    expect(buildQuery({ name: 'rock & roll', venue: 'a=b?' })).toBe(
+      '?name=rock+%26+roll&venue=a%3Db%3F',
+    );
   });
 });
