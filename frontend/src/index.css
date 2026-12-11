@@ -552,3 +552,52 @@
   background: radial-gradient(circle, var(--color-line) 1px, transparent 1.25px) 50% 0 / 2px 8px
     repeat-y;
 }
+
+/* Booking card: vertical below md, horizontal (stub on the right) from md (§12.1). */
+.ticket--vh {
+  --cut-y: calc(100% - var(--stub-size));
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut-y), #0000 calc(100% - 0.5px), #000) left /
+      51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut-y), #0000 calc(100% - 0.5px), #000)
+      right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut-y), #0000 calc(100% - 0.5px), #000) left /
+      51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut-y), #0000 calc(100% - 0.5px), #000)
+      right / 51% 100% no-repeat;
+}
+.ticket--vh .ticket__perforation {
+  position: absolute;
+  inset-inline: var(--notch);
+  top: calc(100% - var(--stub-size) - 1px);
+  height: 2px;
+  background: radial-gradient(circle, var(--color-line) 1px, transparent 1.25px) 0 50% / 8px 2px
+    repeat-x;
+}
+@media (min-width: 48rem) {
+  .ticket--vh {
+    --stub-size: 11rem;
+    --cut-x: calc(100% - var(--stub-size));
+    -webkit-mask:
+      radial-gradient(circle var(--notch) at var(--cut-x) 0, #0000 calc(100% - 0.5px), #000) top /
+        100% 51% no-repeat,
+      radial-gradient(circle var(--notch) at var(--cut-x) 100%, #0000 calc(100% - 0.5px), #000)
+        bottom / 100% 51% no-repeat;
+    mask:
+      radial-gradient(circle var(--notch) at var(--cut-x) 0, #0000 calc(100% - 0.5px), #000) top /
+        100% 51% no-repeat,
+      radial-gradient(circle var(--notch) at var(--cut-x) 100%, #0000 calc(100% - 0.5px), #000)
+        bottom / 100% 51% no-repeat;
+  }
+  .ticket--vh .ticket__perforation {
+    inset-inline: auto;
+    inset-block: var(--notch);
+    top: var(--notch);
+    left: calc(100% - var(--stub-size) - 1px);
+    width: 2px;
+    height: auto;
+    background: radial-gradient(circle, var(--color-line) 1px, transparent 1.25px) 50% 0 / 2px 8px
+      repeat-y;
+  }
+}
