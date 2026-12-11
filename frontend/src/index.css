@@ -1,1 +1,494 @@
 @import 'tailwindcss';
+
+/*
+ * "Box Office Editorial" design tokens (DESIGN-SYSTEM.md §10, DEC-033, DEC-034).
+ * Colours, fonts, type scale, radii, shadows, containers and easings live in @theme so
+ * Tailwind generates utilities (bg-paper, text-ink-muted, font-display, text-title, ...).
+ * Tailwind's default colour palette is reset so only these tokens can be used.
+ */
+@theme {
+  --color-*: initial;
+
+  /* Fonts */
+  --font-display: 'Besley Variable', 'Besley', Georgia, 'Times New Roman', serif;
+  --font-sans:
+    'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono:
+    'Red Hat Mono Variable', 'Red Hat Mono', ui-monospace, 'Cascadia Mono', Consolas,
+    'Liberation Mono', monospace;
+
+  /* Neutrals */
+  --color-paper: #f7f4ee;
+  --color-surface: #ffffff;
+  --color-sunken: #efebe3;
+  --color-ink: #1c1915;
+  --color-ink-muted: #57504a;
+  --color-ink-subtle: #6e665d;
+  --color-line: #dcd5c9;
+  --color-line-strong: #8c8378;
+  --color-skeleton: #e6e1d7;
+  --color-disabled: #e9e5dd;
+  --color-inverse: #1c1915;
+  --color-inverse-hover: #3a3530;
+  --color-on-inverse: #f7f4ee;
+
+  /* Accent */
+  --color-accent: #c93a1e;
+  --color-accent-hover: #ad2f17;
+  --color-accent-pressed: #8f2612;
+  --color-accent-ink: #ad2f17;
+  --color-accent-tint: #fbe6e0;
+  --color-on-accent: #ffffff;
+
+  /* Focus */
+  --color-focus: #1c1915;
+  --color-focus-on-dark: #f7f4ee;
+
+  /* Semantic */
+  --color-success: #1f6a43;
+  --color-success-bg: #e2efe6;
+  --color-warning: #86570a;
+  --color-warning-bg: #f6ebd3;
+  --color-danger: #a3172f;
+  --color-danger-hover: #86112a;
+  --color-danger-pressed: #6e0c21;
+  --color-danger-bg: #f8e1e4;
+  --color-info: #22507a;
+  --color-info-bg: #e0eaf3;
+  --color-toast-success: #86cfa4;
+  --color-toast-danger: #f4a09a;
+  --color-toast-info: #9cc3e8;
+
+  /* Category ticket stock */
+  --color-cat-concert: #5e3f8a;
+  --color-cat-concert-bg: #e7e0f0;
+  --color-cat-conference: #2d5274;
+  --color-cat-conference-bg: #dce5ee;
+  --color-cat-sports: #3b6230;
+  --color-cat-sports-bg: #dfead8;
+  --color-cat-theatre: #74560f;
+  --color-cat-theatre-bg: #f2e5c6;
+  --color-cat-comedy: #1d6560;
+  --color-cat-comedy-bg: #d6ebe7;
+  --color-cat-other: #57504a;
+  --color-cat-other-bg: #e8e4dc;
+
+  /* Type scale (font-size + line-height + tracking + weight) */
+  --text-display-xl: 3rem;
+  --text-display-xl--line-height: 1;
+  --text-display-xl--letter-spacing: -0.02em;
+  --text-display-xl--font-weight: 800;
+  --text-display-lg: 2.25rem;
+  --text-display-lg--line-height: 1.1;
+  --text-display-lg--letter-spacing: -0.015em;
+  --text-display-lg--font-weight: 700;
+  --text-display-md: 1.75rem;
+  --text-display-md--line-height: 1.15;
+  --text-display-md--letter-spacing: -0.01em;
+  --text-display-md--font-weight: 700;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.2;
+  --text-title--letter-spacing: -0.005em;
+  --text-title--font-weight: 700;
+  --text-title-sm: 1.125rem;
+  --text-title-sm--line-height: 1.3;
+  --text-title-sm--font-weight: 600;
+  --text-body-lg: 1.125rem;
+  --text-body-lg--line-height: 1.6;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-body-sm: 0.875rem;
+  --text-body-sm--line-height: 1.45;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.25;
+  --text-label--font-weight: 600;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.35;
+  --text-caption--letter-spacing: 0.02em;
+  --text-caption--font-weight: 600;
+  --text-data-lg: 1.5rem;
+  --text-data-lg--line-height: 1.2;
+  --text-data-lg--font-weight: 600;
+  --text-data: 1rem;
+  --text-data--line-height: 1.4;
+  --text-data--font-weight: 500;
+  --text-data-sm: 0.8125rem;
+  --text-data-sm--line-height: 1.3;
+  --text-data-sm--letter-spacing: 0.04em;
+  --text-data-sm--font-weight: 500;
+
+  /* Radius */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* Shadows */
+  --shadow-card: 0 1px 2px rgb(28 25 21 / 0.06), 0 4px 12px -4px rgb(28 25 21 / 0.08);
+  --shadow-overlay: 0 2px 6px rgb(28 25 21 / 0.08), 0 16px 40px -12px rgb(28 25 21 / 0.28);
+
+  /* Containers */
+  --container-page: 72rem;
+  --container-admin: 80rem;
+  --container-dialog-sm: 26rem;
+  --container-dialog-md: 30rem;
+  --container-dialog-lg: 40rem;
+  --container-form: 24rem;
+
+  /* Easings (transitions.dev motion tokens; these intentionally
+     override Tailwind's default ease-out / ease-in-out values) */
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: ease-in-out;
+  --ease-out: ease-out;
+  --ease-linear: linear;
+  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+
+  /* Skeleton pulse (M5) */
+  --animate-skeleton-pulse: t-skel-pulse var(--pulse-dur) ease-in-out infinite;
+  @keyframes t-skel-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: var(--pulse-min);
+    }
+  }
+}
+
+:root {
+  /* transitions.dev duration scale (DESIGN-SYSTEM §11) */
+  --duration-stagger: 40ms;
+  --duration-micro: 80ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-medium: 350ms;
+  --duration-slow: 400ms;
+  --duration-very-slow: 500ms;
+  /* distances, scales, blur */
+  --distance-micro: 4px;
+  --distance-small: 6px;
+  --distance-base: 8px;
+  --scale-large: 0.96;
+  --blur-small: 2px;
+  --blur-large: 8px;
+  /* pattern variables (values from transitions.dev _root.css) */
+  --modal-open-dur: 250ms;
+  --modal-close-dur: 150ms;
+  --modal-scale: 0.96;
+  --modal-scale-close: 0.96;
+  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --toast-open: 350ms;
+  --toast-close: 250ms;
+  --toast-distance: 16px;
+  --toast-blur: 2px;
+  --toast-scale: 0.97;
+  --toast-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --pulse-dur: 1000ms;
+  --pulse-min: 0.5;
+  --reveal-dur: 400ms;
+  --reveal-blur: 2px;
+  --reveal-ease: ease-in-out;
+  --shake-distance: 6px;
+  --shake-overshoot: 4px;
+  --shake-dur-a: 80ms;
+  --shake-dur-b: 60ms;
+  --shake-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --revert-dur: 280ms;
+  /* success check (ANIMATION-AND-INTERACTION-GUIDELINES §2.5) */
+  --check-opacity-dur: 500ms;
+  --check-rotate-dur: 500ms;
+  --check-rotate-from: 80deg;
+  --check-bob-dur: 500ms;
+  --check-y-amount: 40px;
+  --check-blur-dur: 500ms;
+  --check-blur-from: 10px;
+  --check-path-dur: 500ms;
+  --check-path-delay: 80ms;
+  --check-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-opacity: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-rotate: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-bob: cubic-bezier(0.34, 1.35, 0.64, 1);
+  --check-ease-path: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: light;
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --text-display-xl: 4.5rem;
+    --text-display-xl--line-height: 0.95;
+  }
+}
+
+/* Reduced motion means no movement: JS that reads these tokens (dialog close
+   timeout, toast unmount) stops waiting too (ANIMATION-AND-INTERACTION-GUIDELINES §5). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-stagger: 0ms;
+    --duration-micro: 0ms;
+    --duration-fast: 0ms;
+    --duration-medium: 0ms;
+    --duration-slow: 0ms;
+    --duration-very-slow: 0ms;
+    --modal-open-dur: 0ms;
+    --modal-close-dur: 0ms;
+    --toast-open: 0ms;
+    --toast-close: 0ms;
+    --reveal-dur: 0ms;
+    --revert-dur: 0ms;
+    --check-opacity-dur: 0ms;
+    --check-rotate-dur: 0ms;
+    --check-bob-dur: 0ms;
+    --check-blur-dur: 0ms;
+    --check-path-dur: 0ms;
+    --check-path-delay: 0ms;
+  }
+}
+
+/* Browser surfaces themed from the palette */
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+  ::selection {
+    background: var(--color-accent-tint);
+    color: var(--color-ink);
+  }
+  input,
+  textarea {
+    caret-color: var(--color-accent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  html:has(dialog[open]) {
+    overflow: hidden; /* scroll lock behind modals */
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus outline for elements on dark or vermilion surfaces (toasts, login poster). */
+@utility focus-on-dark {
+  &:focus-visible {
+    outline-color: var(--color-focus-on-dark);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Motion patterns (ANIMATION-AND-INTERACTION-GUIDELINES §2). Only transform,
+ * opacity and filter animate. Each keeps its own reduced-motion guard.
+ * ------------------------------------------------------------------------- */
+
+/* M1 / M2: dialog open and close (06-modal on native <dialog>) */
+.t-modal {
+  opacity: 0;
+  transform: scale(var(--modal-scale));
+  transition:
+    opacity var(--modal-open-dur) var(--modal-ease),
+    transform var(--modal-open-dur) var(--modal-ease);
+}
+.t-modal.is-open {
+  opacity: 1;
+  transform: none;
+}
+.t-modal.is-closing {
+  opacity: 0;
+  transform: scale(var(--modal-scale-close));
+  transition-duration: var(--modal-close-dur);
+}
+.t-modal::backdrop {
+  background: rgb(28 25 21 / 0.45);
+  opacity: 0;
+  transition: opacity var(--modal-open-dur, 250ms) var(--modal-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.t-modal.is-open::backdrop {
+  opacity: 1;
+}
+.t-modal.is-closing::backdrop {
+  opacity: 0;
+  transition-duration: var(--modal-close-dur, 150ms);
+}
+
+/* M3 / M4: toast open and close (22-toast) */
+.t-toast {
+  opacity: 0;
+  transform: translateY(var(--toast-distance)) scale(var(--toast-scale));
+  filter: blur(var(--toast-blur));
+  transition:
+    opacity var(--toast-open) var(--toast-ease),
+    transform var(--toast-open) var(--toast-ease),
+    filter var(--toast-open) var(--toast-ease);
+}
+.t-toast.is-open {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+.t-toast.is-closing {
+  opacity: 0;
+  transform: translateY(var(--toast-distance)) scale(var(--toast-scale));
+  transition-duration: var(--toast-close);
+}
+
+/* M6: content reveal after a skeleton */
+.reveal-enter {
+  animation: reveal-in var(--reveal-dur) var(--reveal-ease) both;
+}
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    filter: blur(var(--reveal-blur));
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+/* M7: error shake (12-error-state-shake, auto-revert disabled) */
+.t-input.is-shaking {
+  animation: t-shake calc(2 * var(--shake-dur-a) + 2 * var(--shake-dur-b)) var(--shake-ease);
+}
+@keyframes t-shake {
+  0% {
+    transform: translateX(0);
+  }
+  28.5% {
+    transform: translateX(var(--shake-distance));
+  }
+  57% {
+    transform: translateX(calc(-1 * var(--shake-distance)));
+  }
+  78.5% {
+    transform: translateX(var(--shake-overshoot));
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+/* M8: inline field error reveal */
+.t-error-msg {
+  animation: t-error-in var(--revert-dur) var(--ease-out) both;
+}
+@keyframes t-error-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* M11: results dim while a refetch is in flight */
+.t-refetch {
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+.t-refetch[aria-busy='true'] {
+  opacity: 0.6;
+  transition-delay: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-modal,
+  .t-modal::backdrop,
+  .t-toast {
+    transition: none;
+  }
+  .reveal-enter,
+  .t-input.is-shaking,
+  .t-error-msg {
+    animation: none;
+  }
+  .t-refetch {
+    transition-duration: 0ms;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Ticket-stub motif (DESIGN-SYSTEM §12.4). Used only on event cards, booking
+ * cards and the booking success state.
+ * ------------------------------------------------------------------------- */
+
+/* Wrapper carries the shadow so it follows the notched silhouette. */
+.ticket-wrap {
+  filter: drop-shadow(0 1px 2px rgb(28 25 21 / 0.06)) drop-shadow(0 4px 8px rgb(28 25 21 / 0.06));
+}
+
+.ticket {
+  --notch: 10px;
+  --stub-size: 7.5rem;
+  position: relative;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+}
+
+/* Vertical ticket: stub at the bottom, notches on left/right edges. */
+.ticket--v {
+  --cut-y: calc(100% - var(--stub-size));
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut-y), #0000 calc(100% - 0.5px), #000) left /
+      51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut-y), #0000 calc(100% - 0.5px), #000)
+      right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut-y), #0000 calc(100% - 0.5px), #000) left /
+      51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut-y), #0000 calc(100% - 0.5px), #000)
+      right / 51% 100% no-repeat;
+}
+.ticket--v .ticket__perforation {
+  position: absolute;
+  inset-inline: var(--notch);
+  top: calc(100% - var(--stub-size) - 1px);
+  height: 2px;
+  background: radial-gradient(circle, var(--color-line) 1px, transparent 1.25px) 0 50% / 8px 2px
+    repeat-x;
+}
+
+/* Horizontal ticket: stub on the right, notches on top/bottom edges. */
+.ticket--h {
+  --stub-size: 11rem;
+  --cut-x: calc(100% - var(--stub-size));
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at var(--cut-x) 0, #0000 calc(100% - 0.5px), #000) top /
+      100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--cut-x) 100%, #0000 calc(100% - 0.5px), #000)
+      bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at var(--cut-x) 0, #0000 calc(100% - 0.5px), #000) top /
+      100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--cut-x) 100%, #0000 calc(100% - 0.5px), #000)
+      bottom / 100% 51% no-repeat;
+}
+.ticket--h .ticket__perforation {
+  position: absolute;
+  block-size: auto;
+  inset-block: var(--notch);
+  left: calc(100% - var(--stub-size) - 1px);
+  width: 2px;
+  background: radial-gradient(circle, var(--color-line) 1px, transparent 1.25px) 50% 0 / 2px 8px
+    repeat-y;
+}
