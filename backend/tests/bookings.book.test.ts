@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Event, User } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
+import { bookTickets } from '../src/modules/bookings/bookings.service.js';
 import { detailFields, expectError } from './helpers/expectError.js';
 import {
   authHeader,
@@ -279,5 +280,18 @@ describe('POST /api/events/:id/book: failure diagnosis (BR-02, BR-03)', () => {
 
     expectError(await book(user, event.id, { tickets: 1 }), 404, 'NOT_FOUND');
     await expectNothingBooked(event, 5);
+  });
+});
+
+describe('bookTickets: rollback after the decrement (BR-02, DEC-008)', () => {
+  it('TC-API-BOOK-14: a failed insert rolls back the seat decrement', async () => {
+    const event = await createUpcomingEvent({ capacity: 5 });
+
+    // The user does not exist, so the insert fails on the FK after the decrement succeeded.
+    await expect(bookTickets(randomUUID(), event.id, 2)).rejects.toThrow();
+
+    expect(await seatsOf(event)).toBe(5);
+    expect(await prisma.booking.count({ where: { eventId: event.id } })).toBe(0);
+    await expectInventoryInvariant(event.id);
   });
 });
