@@ -64,6 +64,47 @@ export interface Page<T> {
   total: number;
 }
 
+export type ApiErrorCode =
+  | 'VALIDATION_ERROR'
+  | 'UNAUTHENTICATED'
+  | 'FORBIDDEN'
+  | 'NOT_FOUND'
+  | 'EVENT_CODE_TAKEN'
+  | 'EMAIL_TAKEN'
+  | 'INSUFFICIENT_SEATS'
+  | 'EVENT_STARTED'
+  | 'ALREADY_CANCELLED'
+  | 'RATE_LIMITED'
+  | 'INTERNAL_ERROR';
+
+export interface FieldIssue {
+  field: string;
+  message: string;
+}
+
+/** A non-2xx response. Screens show their own copy by `code`, not `message` (DEC-063). */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: ApiErrorCode;
+  readonly details: FieldIssue[];
+
+  constructor(status: number, code: ApiErrorCode, message: string, details: FieldIssue[] = []) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+/** `fetch` itself failed: offline, DNS, CORS, server unreachable. */
+export class NetworkError extends Error {
+  constructor(message = 'Network request failed.', options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'NetworkError';
+  }
+}
+
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
@@ -83,13 +124,43 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
-  const response = await fetch(`${baseUrl()}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl()}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw new NetworkError(undefined, { cause: error });
+  }
 
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  if (response.ok) {
+    if (response.status === 204) return undefined as T;
+    return (await response.json()) as T;
+  }
+
+  const payload: unknown = await response.json().catch(() => undefined);
+  if (isEnvelope(payload)) {
+    const { code, message, details } = payload.error;
+    throw new ApiError(response.status, code as ApiErrorCode, message, details ?? []);
+  }
+  throw new ApiError(response.status, 'INTERNAL_ERROR', 'Unexpected response from the server.');
+}
+
+interface Envelope {
+  error: { code: string; message: string; details?: FieldIssue[] };
+}
+
+function isEnvelope(value: unknown): value is Envelope {
+  if (typeof value !== 'object' || value === null || !('error' in value)) return false;
+  const error = (value as { error: unknown }).error;
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    typeof (error as { code?: unknown }).code === 'string' &&
+    typeof (error as { message?: unknown }).message === 'string'
+  );
 }
