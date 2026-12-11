@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { env } from '../src/config/env.js';
+import { prisma } from '../src/db/prisma.js';
 import { authenticate } from '../src/middleware/authenticate.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { expectError } from './helpers/expectError.js';
@@ -74,5 +75,25 @@ describe('authenticate: rejected tokens (SEC-07, DEC-009)', () => {
     const user = await createUser();
     const res = await getWith(`Bearer ${tokenFor(user)}`);
     expect(res.status).toBe(200);
+  });
+});
+
+describe('authenticate: user loaded per request (BR-27, DEC-029)', () => {
+  it('a valid token for a user deleted from the database → 401', async () => {
+    const user = await createUser();
+    const token = tokenFor(user);
+    await prisma.user.delete({ where: { id: user.id } });
+    expectError(await getWith(`Bearer ${token}`), 401, 'UNAUTHENTICATED');
+  });
+
+  it('a valid token sets req.user = { id, name, email, role } from the database', async () => {
+    const user = await createUser({ name: 'Priya', email: 'priya@example.com' });
+    const token = tokenFor(user);
+    await prisma.user.update({ where: { id: user.id }, data: { name: 'Priya S', role: 'ADMIN' } });
+    const res = await getWith(`Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      user: { id: user.id, name: 'Priya S', email: 'priya@example.com', role: 'ADMIN' },
+    });
   });
 });
