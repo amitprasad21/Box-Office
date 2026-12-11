@@ -54,7 +54,8 @@ describe('validate middleware (DEC-023, DEC-058, BR-28)', () => {
       .post(`/things/${ID}`)
       .send({ name: 'a', seat: { row: 'A' } });
     expectError(res, 400, 'VALIDATION_ERROR');
-    expect(errorOf(res).details).toEqual([{ field: 'seat.row', message: expect.any(String) }]);
+    expect(detailFields(res)).toEqual(['seat.row']);
+    expect(errorOf(res).details?.[0]?.message).toMatch(/\w/);
   });
 
   it('applies trimming before length limits, so whitespace-only fails', async () => {
