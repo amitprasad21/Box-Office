@@ -142,3 +142,22 @@ describe('POST /api/auth/register: password byte length (DEC-022, DEC-058)', () 
     expect(await bcrypt.compare(password, user.passwordHash)).toBe(true);
   });
 });
+
+describe('POST /api/auth/register: duplicate email (BR-17, DEC-022)', () => {
+  it('a second registration differing only in case and spaces → 409 EMAIL_TAKEN', async () => {
+    expect((await register({ ...validRegistration, email: 'a@x.com' })).status).toBe(201);
+    const res = await register({ ...validRegistration, email: 'A@X.com ' });
+    expectError(res, 409, 'EMAIL_TAKEN');
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  it('two parallel registrations with the same email → one 201, one 409, one row', async () => {
+    const app = createApp();
+    const send = () => request(app).post('/api/auth/register').send(validRegistration);
+    const results = await Promise.all([send(), send()]);
+    expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+    const conflict = results.find((res) => res.status === 409)!;
+    expectError(conflict, 409, 'EMAIL_TAKEN');
+    expect(await prisma.user.count()).toBe(1);
+  });
+});
