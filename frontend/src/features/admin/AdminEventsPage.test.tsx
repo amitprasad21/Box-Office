@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { AdminEventsPage } from './AdminEventsPage';
 import { arijit, derby, eventPage, techSummit } from './testEvents';
 import { renderWithProviders } from '../../test/renderWithProviders';
-import { fetchCall, stubFetch } from '../../test/fetchStub';
+import { errorBody, fetchCall, stubFetch } from '../../test/fetchStub';
 import { adminAuth } from '../../test/fixtures';
 import { formatDateTime } from '../../lib/format';
 
@@ -80,5 +81,89 @@ describe('AdminEventsPage table (TC-UI-ADM-01, AC-ADM-08, AC-ADM-09)', () => {
       'Actions',
     ]);
     expect(row('Arijit Live').className).toContain('max-md:block');
+  });
+});
+
+describe('AdminEventsPage states (TC-UI-ADM-08, AC-ADM-14)', () => {
+  it('shows a table skeleton with hidden loading text while the first page loads', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    renderPage();
+
+    expect(screen.getByText('Loading events…')).toHaveClass('sr-only');
+    expect(screen.getByText('Loading events…').closest('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('shows the empty state with a New event action when there are no events', async () => {
+    stubFetch({ status: 200, body: eventPage([]) });
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'No events yet.' })).toBeInTheDocument();
+    expect(screen.getByText('Create your first event to open bookings.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'New event' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('shows the error state and retries', async () => {
+    stubFetch(
+      { status: 500, body: errorBody('INTERNAL_ERROR') },
+      { status: 200, body: eventPage([arijit]) },
+    );
+    renderPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText("We couldn't load events.")).toBeInTheDocument();
+    expect(
+      within(alert).getByText('Something went wrong on our side. Try again in a moment.'),
+    ).toBeInTheDocument();
+
+    await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('rowheader', { name: /Arijit Live/ })).toBeInTheDocument();
+  });
+
+  it('shows the permission copy on FORBIDDEN', async () => {
+    stubFetch({ status: 403, body: errorBody('FORBIDDEN') });
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        "You don't have permission to do that. If your role changed, log out and in again.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('loads more events, then says all events are shown and focuses the first new row', async () => {
+    const first = Array.from({ length: 50 }, (_, i) => ({
+      ...arijit,
+      id: `id-${i}`,
+      code: `EVT-${i}`,
+      name: `Event ${i}`,
+    }));
+    const fetch = stubFetch(
+      { status: 200, body: eventPage(first, 1, 51) },
+      { status: 200, body: eventPage([derby], 2, 51) },
+    );
+    renderPage();
+
+    const more = await screen.findByRole('button', { name: 'Load more events' });
+    expect(screen.queryByText('All events are shown.')).not.toBeInTheDocument();
+    await userEvent.click(more);
+
+    expect(await screen.findByText('All events are shown.')).toBeInTheDocument();
+    expect(fetchCall(fetch, 1).url).toBe('/api/events?includePast=true&page=2&pageSize=50');
+    expect(screen.queryByRole('button', { name: 'Load more events' })).not.toBeInTheDocument();
+    expect(screen.getByText('1 more event loaded.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('rowheader', { name: /Derby Final/ })).toHaveFocus(),
+    );
+  });
+
+  it('says all events are shown when the first page holds them all', async () => {
+    stubFetch({ status: 200, body: eventPage([arijit]) });
+    renderPage();
+
+    expect(await screen.findByText('All events are shown.')).toBeInTheDocument();
   });
 });
