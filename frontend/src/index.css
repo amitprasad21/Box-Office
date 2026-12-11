@@ -177,43 +177,43 @@
   --blur-small: 2px;
   --blur-large: 8px;
   /* pattern variables (values from transitions.dev _root.css) */
-  --modal-open-dur: 250ms;
-  --modal-close-dur: 150ms;
-  --modal-scale: 0.96;
-  --modal-scale-close: 0.96;
-  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --toast-open: 350ms;
+  --modal-open-dur: var(--duration-fast);
+  --modal-close-dur: var(--duration-quick);
+  --modal-scale: var(--scale-large);
+  --modal-scale-close: var(--scale-large);
+  --modal-ease: var(--ease-smooth-out);
+  --toast-open: var(--duration-medium);
   --toast-close: 250ms;
   --toast-distance: 16px;
-  --toast-blur: 2px;
+  --toast-blur: var(--blur-small);
   --toast-scale: 0.97;
-  --toast-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --toast-ease: var(--ease-smooth-out);
   --pulse-dur: 1000ms;
   --pulse-min: 0.5;
-  --reveal-dur: 400ms;
-  --reveal-blur: 2px;
-  --reveal-ease: ease-in-out;
-  --shake-distance: 6px;
-  --shake-overshoot: 4px;
-  --shake-dur-a: 80ms;
+  --reveal-dur: var(--duration-slow);
+  --reveal-blur: var(--blur-small);
+  --reveal-ease: var(--ease-in-out);
+  --shake-distance: var(--distance-small);
+  --shake-overshoot: var(--distance-micro);
+  --shake-dur-a: var(--duration-micro);
   --shake-dur-b: 60ms;
-  --shake-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shake-ease: var(--ease-smooth-out);
   --revert-dur: 280ms;
   /* success check (ANIMATION-AND-INTERACTION-GUIDELINES §2.5) */
-  --check-opacity-dur: 500ms;
-  --check-rotate-dur: 500ms;
+  --check-opacity-dur: var(--duration-very-slow);
+  --check-rotate-dur: var(--duration-very-slow);
   --check-rotate-from: 80deg;
-  --check-bob-dur: 500ms;
+  --check-bob-dur: var(--duration-very-slow);
   --check-y-amount: 40px;
-  --check-blur-dur: 500ms;
+  --check-blur-dur: var(--duration-very-slow);
   --check-blur-from: 10px;
-  --check-path-dur: 500ms;
-  --check-path-delay: 80ms;
-  --check-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --check-ease-opacity: cubic-bezier(0.22, 1, 0.36, 1);
-  --check-ease-rotate: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-path-dur: var(--duration-very-slow);
+  --check-path-delay: var(--duration-micro);
+  --check-ease-out: var(--ease-smooth-out);
+  --check-ease-opacity: var(--ease-smooth-out);
+  --check-ease-rotate: var(--ease-smooth-out);
   --check-ease-bob: cubic-bezier(0.34, 1.35, 0.64, 1);
-  --check-ease-path: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-path: var(--ease-smooth-out);
 
   color-scheme: light;
 }
@@ -412,7 +412,7 @@
 }
 .t-refetch[aria-busy='true'] {
   opacity: 0.6;
-  transition-delay: 150ms;
+  transition-delay: var(--duration-quick);
 }
 
 /* M9: success check (10-success-check). The wrapper bobs, blurs and fades in; the icon
