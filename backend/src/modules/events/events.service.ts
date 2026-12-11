@@ -70,5 +70,12 @@ export async function searchEvents({
   if (filters.name) where.name = { contains: filters.name, mode: 'insensitive' };
   if (filters.venue) where.venue = { contains: filters.venue, mode: 'insensitive' };
   if (filters.category) where.category = filters.category;
+  // Inclusive ranges, combined with the upcoming filter (startsAt > now) by AND.
+  if (filters.from || filters.to) {
+    where.AND = [{ startsAt: { gte: filters.from, lte: filters.to } }];
+  }
+  if (filters.minPriceCents !== undefined || filters.maxPriceCents !== undefined) {
+    where.ticketPriceCents = { gte: filters.minPriceCents, lte: filters.maxPriceCents };
+  }
   return findPage(where, { page, pageSize });
 }

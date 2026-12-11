@@ -10,6 +10,11 @@ const categorySchema = z.enum(CATEGORIES, {
   error: `Must be one of ${CATEGORIES.join(', ')}.`,
 });
 
+/** ISO 8601 date-time with Z or an explicit offset, converted to a Date (DEC-017). */
+const isoDateTime = z.iso
+  .datetime({ offset: true, error: 'Must be an ISO 8601 date-time with an offset.' })
+  .transform((value) => new Date(value));
+
 /** Absolute http(s) URL only: no ftp, javascript: or data: (SEC-17). */
 function isHttpUrl(value: string): boolean {
   try {
@@ -38,9 +43,7 @@ const eventDetailsShape = {
   name: trimmedString(1, 120),
   venue: trimmedString(1, 120),
   category: categorySchema,
-  startsAt: z.iso
-    .datetime({ offset: true, error: 'Must be an ISO 8601 date-time with an offset.' })
-    .transform((value) => new Date(value)),
+  startsAt: isoDateTime,
   ticketPriceCents: z
     .int({ error: 'Must be a whole number of paise.' })
     .min(0, { error: `Must be between 0 and ${MAX_PRICE_CENTS}.` })
@@ -96,12 +99,23 @@ export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
 /** The parsed page and pageSize, shared by list and search. */
 export type Pagination = Pick<ListEventsQuery, 'page' | 'pageSize'>;
 
+/** A price in a query string: an integer 0–10,000,000 paise. */
+const priceQuery = z.coerce
+  .number({ error: 'Must be a whole number of paise.' })
+  .int({ error: 'Must be a whole number of paise.' })
+  .min(0, { error: `Must be between 0 and ${MAX_PRICE_CENTS}.` })
+  .max(MAX_PRICE_CENTS, { error: `Must be between 0 and ${MAX_PRICE_CENTS}.` });
+
 /** Search filters, all optional and AND-combined (BR-15). */
 export const searchEventsQuerySchema = z.strictObject({
   ...paginationShape,
   name: z.string().trim().max(120, { error: 'Must be at most 120 characters.' }).optional(),
   venue: z.string().trim().max(120, { error: 'Must be at most 120 characters.' }).optional(),
   category: categorySchema.optional(),
+  from: isoDateTime.optional(),
+  to: isoDateTime.optional(),
+  minPriceCents: priceQuery.optional(),
+  maxPriceCents: priceQuery.optional(),
 });
 
 export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;
