@@ -1,3 +1,5 @@
 * text=auto
 # Session transcripts must stay byte-for-byte as exported (DEL-04, DEC-064)
 prompts/** -text
+# Applied migration checksums must not change with checkout line endings (R11)
+backend/prisma/migrations/** text eol=lf
