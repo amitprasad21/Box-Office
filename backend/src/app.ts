@@ -11,9 +11,14 @@ export function createApp(_options: AppOptions = {}): Express {
   const app = express();
 
   // Public liveness and database readiness check; never rate-limited (DEC-026).
+  // A failed query is reported as 503 with its own body, not the error envelope (DEC-058).
   app.get('/api/health', async (_req, res) => {
-    await prisma.$queryRaw`SELECT 1`;
-    res.status(200).json({ status: 'ok' });
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.status(200).json({ status: 'ok' });
+    } catch {
+      res.status(503).json({ status: 'unavailable' });
+    }
   });
 
   return app;
