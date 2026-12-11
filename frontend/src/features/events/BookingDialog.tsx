@@ -4,7 +4,7 @@ import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { FieldError, controlClass } from '../../components/ui/field';
-import { ApiError, fieldErrors, type Event } from '../../lib/api';
+import { ApiError, fieldErrors, type ApiErrorCode, type Event } from '../../lib/api';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatCount, formatDateTime, formatPrice } from '../../lib/format';
 import { useBookEvent } from './useBookEvent';
@@ -31,9 +31,26 @@ function parseTickets(value: string): number | null {
   return n >= 1 ? n : null;
 }
 
+/**
+ * What a failed booking does to the dialog (SCREEN-SPECIFICATIONS §5.4). The copy comes from
+ * errorMessage(err, 'booking'); codes not listed (network, 500) leave Confirm to retry.
+ */
+type FollowUp = 'recheckSeats' | 'hideConfirm' | 'retry';
+
+const FOLLOW_UP: Partial<Record<ApiErrorCode, FollowUp>> = {
+  INSUFFICIENT_SEATS: 'recheckSeats',
+  EVENT_STARTED: 'hideConfirm',
+  NOT_FOUND: 'hideConfirm',
+};
+
 interface Failure {
   message: string;
-  code: string | null;
+  followUp: FollowUp;
+}
+
+function toFailure(error: unknown): Failure {
+  const followUp = error instanceof ApiError ? FOLLOW_UP[error.code] : undefined;
+  return { message: errorMessage(error, 'booking'), followUp: followUp ?? 'retry' };
 }
 
 /** Booking dialog: ticket stepper, live total, confirm and error mapping (SCREEN-SPECIFICATIONS §5.4). */
@@ -48,13 +65,12 @@ export function BookingDialog({ event, open, onClose, returnFocusRef }: BookingD
 
   const seats = event.seatsAvailable;
   const tickets = parseTickets(value);
-  const terminal = failure?.code === 'EVENT_STARTED' || failure?.code === 'NOT_FOUND';
-  const soldOut = failure?.code === 'INSUFFICIENT_SEATS' && seats === 0;
+  const terminal = failure?.followUp === 'hideConfirm';
+  const rechecked = failure?.followUp === 'recheckSeats';
+  const soldOut = rechecked && seats === 0;
   // After a 409 the refetched max may be below the typed value: say so, never clamp silently.
   const overMax =
-    failure?.code === 'INSUFFICIENT_SEATS' && tickets !== null && tickets > seats && seats > 0
-      ? seatsLeftCopy(seats)
-      : null;
+    rechecked && tickets !== null && tickets > seats && seats > 0 ? seatsLeftCopy(seats) : null;
   const shownError = fieldError ?? overMax;
 
   function setTickets(next: string) {
@@ -89,8 +105,7 @@ export function BookingDialog({ event, open, onClose, returnFocusRef }: BookingD
           setFieldError(detail);
           return;
         }
-        const code = err instanceof ApiError ? err.code : null;
-        setFailure({ message: errorMessage(err, 'booking'), code });
+        setFailure(toFailure(err));
       },
     });
   }
