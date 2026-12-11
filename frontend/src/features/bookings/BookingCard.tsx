@@ -52,12 +52,19 @@ export function BookingCard({
             <Badge variant={booking.status === 'CONFIRMED' ? 'confirmed' : 'cancelled'} />
             {event.isDeleted && <Badge variant="eventRemoved" />}
           </div>
-          <p className="flex flex-wrap items-center gap-x-2 text-body-sm text-ink-muted tabular">
-            <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
-            {formatDateTime(event.startsAt)}
-            <span aria-hidden="true">·</span>
-            <MapPin size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
-            <span>{event.venue}</span>
+          {/* One line from sm; below it the date and venue stack, each with its icon. */}
+          <p className="flex flex-col gap-2 text-body-sm text-ink-muted sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1">
+            <span className="inline-flex items-center gap-2">
+              <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+              {formatDateTime(event.startsAt)}
+            </span>
+            <span aria-hidden="true" className="max-sm:hidden">
+              ·
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <MapPin size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+              {event.venue}
+            </span>
           </p>
           <p className="flex flex-wrap items-baseline gap-x-6 gap-y-1 font-mono text-data-sm text-ink-muted">
             <span>
@@ -66,15 +73,13 @@ export function BookingCard({
             </span>
             <span>{event.code}</span>
           </p>
-          <p className="text-body-sm text-ink-muted tabular">
-            Booked {formatDateTime(booking.createdAt)}
-          </p>
-          {reason && <p className="text-body-sm text-ink-muted tabular">{reason}</p>}
+          <p className="text-body-sm text-ink-muted">Booked {formatDateTime(booking.createdAt)}</p>
+          {reason && <p className="text-body-sm text-ink-muted">{reason}</p>}
         </div>
         <div aria-hidden="true" className="ticket__perforation" />
         <div className="flex h-(--stub-size) shrink-0 flex-col justify-center gap-2 px-4 py-3 md:h-auto md:w-(--stub-size) md:justify-start md:py-5">
           <p className="flex items-baseline justify-between gap-3 md:flex-col md:items-start md:gap-0">
-            <span className="text-caption text-ink-muted uppercase">Total</span>
+            <span className="text-label text-ink-muted">Total</span>
             <span className="font-mono text-data text-ink [overflow-wrap:anywhere]">
               {formatPrice(booking.totalPriceCents)}
             </span>
