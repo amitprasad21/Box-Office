@@ -113,3 +113,32 @@ describe('POST /api/auth/register: field validation (REQ-03, BR-16, BR-18)', () 
     expect(detailFields(res).sort()).toEqual(['email', 'name', 'password']);
   });
 });
+
+describe('POST /api/auth/register: password byte length (DEC-022, DEC-058)', () => {
+  it.each([
+    ['7 ASCII bytes', 'p'.repeat(7)],
+    ['73 ASCII bytes', 'p'.repeat(73)],
+    ['25 three-byte characters (75 bytes)', '€'.repeat(25)],
+  ])('rejects %s on field password', async (_label, password) => {
+    const res = await register({ ...validRegistration, password });
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toEqual(['password']);
+    expect(await prisma.user.count()).toBe(0);
+  });
+
+  it.each([
+    ['8 ASCII bytes', 'p'.repeat(8)],
+    ['72 ASCII bytes', 'p'.repeat(72)],
+    ['24 three-byte characters (72 bytes)', '€'.repeat(24)],
+  ])('accepts %s', async (_label, password) => {
+    const res = await register({ ...validRegistration, password });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+  });
+
+  it('does not trim the password', async () => {
+    const password = '  spaced pass  ';
+    await register({ ...validRegistration, password });
+    const user = await prisma.user.findFirstOrThrow();
+    expect(await bcrypt.compare(password, user.passwordHash)).toBe(true);
+  });
+});
