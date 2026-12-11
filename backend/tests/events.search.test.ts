@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { dbNow } from './helpers/db.js';
 import type { EventPage } from './helpers/events.js';
-import { authHeader, createUpcomingEvent, createUser } from './helpers/factories.js';
+import {
+  authHeader,
+  createUpcomingEvent,
+  createUser,
+  insertDeletedEvent,
+  insertStartedEvent,
+} from './helpers/factories.js';
+import { expectError } from './helpers/expectError.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -66,5 +73,51 @@ describe('GET /api/events/search: date and price ranges (BR-15)', () => {
       'p100000',
       'p50000',
     ]);
+  });
+});
+
+describe('GET /api/events/search: combined filters, visibility and paging (BR-15, BR-26)', () => {
+  it('AND-combines filters', async () => {
+    await createUpcomingEvent({ name: 'Arena gig', venue: 'Arena', category: 'CONCERT' });
+    await createUpcomingEvent({ name: 'Arena match', venue: 'Arena', category: 'SPORTS' });
+    await createUpcomingEvent({ name: 'Dome gig', venue: 'Dome', category: 'CONCERT' });
+    expect(await searchNames('?venue=arena&category=CONCERT')).toEqual(['Arena gig']);
+  });
+
+  it('never returns past or deleted events, even with from in the past', async () => {
+    await createUpcomingEvent({ name: 'Common upcoming' });
+    await insertStartedEvent({ name: 'Common past' });
+    await insertDeletedEvent({ name: 'Common deleted' });
+    const weekAgo = new Date((await dbNow()).getTime() - 7 * 24 * HOUR_MS).toISOString();
+    expect(await searchNames(`?name=common&from=${weekAgo}`)).toEqual(['Common upcoming']);
+  });
+
+  it('without filters returns the same page as the list, sorted and paginated', async () => {
+    for (let i = 13; i >= 1; i--) await createUpcomingEvent({ startsAt: await hoursFromNow(i) });
+    const user = await createUser();
+    const app = createApp();
+    const list = await request(app).get('/api/events').set(authHeader(user));
+    const found = await request(app).get('/api/events/search').set(authHeader(user));
+    expect(found.status).toBe(200);
+    expect(found.body).toEqual(list.body);
+    const page = found.body as EventPage;
+    expect(page).toMatchObject({ page: 1, pageSize: 12, total: 13 });
+    const starts = page.items.map((event) => event.startsAt);
+    expect(starts).toEqual([...starts].sort());
+
+    const second = await request(app)
+      .get('/api/events/search?page=2&pageSize=12')
+      .set(authHeader(user));
+    expect((second.body as EventPage).items).toHaveLength(1);
+  });
+
+  it('returns an empty page when nothing matches', async () => {
+    await createUpcomingEvent();
+    const res = await search('?name=zzz');
+    expect(res.body).toEqual({ items: [], page: 1, pageSize: 12, total: 0 });
+  });
+
+  it('returns 401 without a token', async () => {
+    expectError(await request(createApp()).get('/api/events/search'), 401, 'UNAUTHENTICATED');
   });
 });
