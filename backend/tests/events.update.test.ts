@@ -191,3 +191,23 @@ describe('PUT /api/events/:id: started events are read-only (BR-07, DEC-059)', (
     expectError(res, 400, 'VALIDATION_ERROR');
   });
 });
+
+describe('PUT /api/events/:id: a changed startsAt must be in the future (BR-08, DEC-059)', () => {
+  it('returns 400 on startsAt for now - 1 h and leaves the event unchanged', async () => {
+    const event = await createUpcomingEvent();
+    const past = new Date((await dbNow()).getTime() - 3_600_000).toISOString();
+    const res = await putAsAdmin(event.id, updateBody(event, { startsAt: past }));
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toEqual(['startsAt']);
+    expect(await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).toEqual(event);
+  });
+
+  it('returns 400 on startsAt, not 409, when the code is also taken', async () => {
+    await createUpcomingEvent({ code: 'TAKEN-1' });
+    const event = await createUpcomingEvent();
+    const past = new Date((await dbNow()).getTime() - 3_600_000).toISOString();
+    const res = await putAsAdmin(event.id, updateBody(event, { startsAt: past, code: 'TAKEN-1' }));
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toEqual(['startsAt']);
+  });
+});
