@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { ApiError, NetworkError, apiRequest } from './api';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, NetworkError, apiRequest, setOnUnauthenticated } from './api';
 import { errorBody, fetchCall, stubFetch } from '../test/fetchStub';
 
 describe('apiRequest: request building (TC-UNIT-UI-07)', () => {
@@ -171,5 +171,44 @@ describe('apiRequest: errors (TC-UNIT-UI-07)', () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(abort));
 
     await expect(apiRequest('/events')).rejects.toBe(abort);
+  });
+});
+
+describe('apiRequest: 401 handling (TC-UNIT-UI-08, DEC-060)', () => {
+  afterEach(() => setOnUnauthenticated(null));
+
+  it('calls the registered handler on a 401 from /events, then throws', async () => {
+    const onUnauthenticated = vi.fn();
+    setOnUnauthenticated(onUnauthenticated);
+    stubFetch({ status: 401, body: errorBody('UNAUTHENTICATED', 'Authentication required.') });
+
+    await expect(apiRequest('/events')).rejects.toMatchObject({
+      status: 401,
+      code: 'UNAUTHENTICATED',
+    });
+    expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['/auth/login', '/auth/register'])(
+    'does not call the handler on a 401 from %s (a form error, not session expiry)',
+    async (path) => {
+      const onUnauthenticated = vi.fn();
+      setOnUnauthenticated(onUnauthenticated);
+      stubFetch({ status: 401, body: errorBody('UNAUTHENTICATED', 'Invalid email or password.') });
+
+      await expect(apiRequest(path, { method: 'POST', body: {} })).rejects.toMatchObject({
+        status: 401,
+      });
+      expect(onUnauthenticated).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not call the handler for other error statuses', async () => {
+    const onUnauthenticated = vi.fn();
+    setOnUnauthenticated(onUnauthenticated);
+    stubFetch({ status: 403, body: errorBody('FORBIDDEN') });
+
+    await expect(apiRequest('/events?includePast=true')).rejects.toMatchObject({ status: 403 });
+    expect(onUnauthenticated).not.toHaveBeenCalled();
   });
 });
