@@ -3,31 +3,42 @@
  * Money is always integer paise from the API.
  */
 
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+const count = new Intl.NumberFormat('en-IN');
+
 /** Paise → "₹1,499.00"; 0 → "Free" (SCREEN-SPECIFICATIONS §8.2). */
 export function formatPrice(paise: number): string {
-  if (paise === 0) return 'Free';
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
+  return paise === 0 ? 'Free' : inr.format(paise / 100);
 }
 
 /** Seat and ticket counts with Indian digit grouping ("1,00,000"). */
 export function formatCount(n: number): string {
-  return new Intl.NumberFormat('en-IN').format(n);
+  return count.format(n);
 }
 
 /**
  * ISO instant → "Sun, 14 Mar 2027, 7:30 pm IST" in the browser's locale and zone (DEC-017).
  * dateStyle/timeStyle cannot be combined with timeZoneName, hence the explicit fields.
  */
+const dateTimeOptions: Intl.DateTimeFormatOptions = {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+};
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+
 export function formatDateTime(iso: string, locale?: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(new Date(iso));
+  const key = locale ?? '';
+  let formatter = dateTimeFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, dateTimeOptions);
+    dateTimeFormatters.set(key, formatter);
+  }
+  return formatter.format(new Date(iso));
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
