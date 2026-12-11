@@ -88,7 +88,7 @@ export function AdminEventTable({
                   <Badge variant="category" category={event.category} />
                 </span>
               </th>
-              <td role="cell" data-label="Starts" className={`${cell} tabular text-body-sm`}>
+              <td role="cell" data-label="Starts" className={`${cell} text-body-sm`}>
                 <span>{formatDateTime(event.startsAt)}</span>
               </td>
               <td role="cell" data-label="Category" className={`${cell} ${categoryAtMd}`}>
@@ -98,7 +98,7 @@ export function AdminEventTable({
                 <span className="font-mono text-data">{formatPrice(event.ticketPriceCents)}</span>
               </td>
               <td role="cell" data-label="Seats" className={`${cell} text-right`}>
-                <span className="font-mono text-data-sm">
+                <span className="font-mono text-data-sm whitespace-nowrap">
                   {formatCount(event.seatsAvailable)} / {formatCount(event.capacity)}
                 </span>
               </td>
@@ -110,7 +110,7 @@ export function AdminEventTable({
                 data-label="Actions"
                 className="px-4 py-3 align-middle max-md:block max-md:px-0 max-md:pt-3 max-md:pb-0"
               >
-                <div className="flex flex-wrap items-center gap-2 max-md:[&>button]:h-11">
+                <div className="flex flex-wrap items-center gap-2 max-md:[&>button]:h-11 xl:flex-nowrap">
                   {started ? (
                     <p className="text-body-sm text-ink-muted">Started events can't be edited.</p>
                   ) : (

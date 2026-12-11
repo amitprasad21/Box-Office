@@ -45,7 +45,10 @@ function Poster({ event }: { event: Event }) {
   const [broken, setBroken] = useState(false);
   const showImage = event.imageUrl && !broken;
   return (
-    <div className="relative aspect-[16/10] overflow-hidden rounded-t-md">
+    // The stock fill sits behind the image too, so a slow or blank image never shows white.
+    <div
+      className={`relative aspect-[16/10] overflow-hidden rounded-t-md ${placeholderClass[event.category]}`}
+    >
       {showImage ? (
         <img
           src={event.imageUrl ?? undefined}
@@ -58,7 +61,7 @@ function Poster({ event }: { event: Event }) {
       ) : (
         <div
           aria-hidden="true"
-          className={`flex size-full items-end p-4 font-display text-display-md ${placeholderClass[event.category]}`}
+          className="flex size-full items-end p-4 font-display text-display-md"
         >
           {CATEGORY_LABELS[event.category]}
         </div>
@@ -82,7 +85,7 @@ export function EventCard({ event, now, onBook, className }: EventCardProps) {
           <h2 id={nameId} tabIndex={-1} className="font-display text-title text-ink line-clamp-2">
             {event.name}
           </h2>
-          <p className="flex items-center gap-2 text-body-sm text-ink-muted tabular">
+          <p className="flex items-center gap-2 text-body-sm text-ink-muted">
             <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
             {formatDateTime(event.startsAt)}
           </p>

@@ -102,9 +102,7 @@ export function CancelBookingDialog({
           <p className="text-body font-semibold text-ink">
             {ticketsCopy(booking.tickets)} for {booking.event.name}
           </p>
-          <p className="text-body-sm text-ink-muted tabular">
-            {formatDateTime(booking.event.startsAt)}
-          </p>
+          <p className="text-body-sm text-ink-muted">{formatDateTime(booking.event.startsAt)}</p>
         </div>
         <p id={descriptionId} className="text-body text-ink">
           Your seats will be released to other people. This can't be undone.

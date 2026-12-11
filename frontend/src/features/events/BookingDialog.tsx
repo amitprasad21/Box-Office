@@ -181,7 +181,7 @@ export function BookingDialog({ event, open, onClose, returnFocusRef }: BookingD
       }
     >
       <div className="flex flex-col gap-4">
-        <p className="text-body-sm text-ink-muted tabular">
+        <p className="text-body-sm text-ink-muted">
           {formatDateTime(event.startsAt)} · {event.venue}
         </p>
         {event.description && (
@@ -269,7 +269,7 @@ function BookingSuccess({ booking }: { booking: Booking }) {
           <p className="text-body font-semibold text-ink">
             {formatCount(tickets)} {tickets === 1 ? 'ticket' : 'tickets'} · {event.name}
           </p>
-          <p className="text-body-sm text-ink-muted tabular">
+          <p className="text-body-sm text-ink-muted">
             {formatDateTime(event.startsAt)} · {event.venue}
           </p>
         </div>
@@ -280,8 +280,8 @@ function BookingSuccess({ booking }: { booking: Booking }) {
             <span className="font-mono text-data-lg text-ink">{formatPrice(totalPriceCents)}</span>
           </p>
           <p className="flex items-baseline justify-between gap-4 text-body-sm text-ink-muted">
-            <span className="tabular">Booked on {formatDateTime(createdAt)}</span>
-            <span className="font-mono text-data-sm">{event.code}</span>
+            <span>Booked on {formatDateTime(createdAt)}</span>
+            <span className="shrink-0 font-mono text-data-sm whitespace-nowrap">{event.code}</span>
           </p>
         </div>
       </div>
