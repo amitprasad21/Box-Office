@@ -6,6 +6,7 @@ import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { prisma } from '../src/db/prisma.js';
 import { detailFields, expectError } from './helpers/expectError.js';
+import { createAdmin, createUser, TEST_PASSWORD } from './helpers/factories.js';
 
 interface AuthBody {
   token: string;
@@ -159,5 +160,61 @@ describe('POST /api/auth/register: duplicate email (BR-17, DEC-022)', () => {
     const conflict = results.find((res) => res.status === 409)!;
     expectError(conflict, 409, 'EMAIL_TAKEN');
     expect(await prisma.user.count()).toBe(1);
+  });
+});
+
+function login(body: object) {
+  return request(createApp()).post('/api/auth/login').send(body);
+}
+
+describe('POST /api/auth/login: success (REQ-04, REQ-05)', () => {
+  it('correct credentials → 200 { token, user } without passwordHash', async () => {
+    const user = await createUser({ email: 'priya@example.com', name: 'Priya' });
+    const res = await login({ email: 'priya@example.com', password: TEST_PASSWORD });
+    expect(res.status).toBe(200);
+    const body = res.body as AuthBody;
+    expect(body.user).toEqual({
+      id: user.id,
+      name: 'Priya',
+      email: 'priya@example.com',
+      role: 'USER',
+    });
+    expect(JSON.stringify(body)).not.toMatch(/passwordHash|\$2[aby]\$/);
+    const payload = jwt.verify(body.token, env.JWT_SECRET, { algorithms: ['HS256'] }) as JwtPayload;
+    expect(payload.sub).toBe(user.id);
+    expect(payload.exp! - payload.iat!).toBe(86_400);
+  });
+
+  it('matches the email case-insensitively and ignores surrounding spaces', async () => {
+    await createUser({ email: 'priya@example.com' });
+    const res = await login({ email: '  PRIYA@Example.com ', password: TEST_PASSWORD });
+    expect(res.status).toBe(200);
+  });
+
+  it('an admin logs in through the same endpoint and gets role ADMIN', async () => {
+    await createAdmin({ email: 'admin@boxoffice.test' });
+    const res = await login({ email: 'admin@boxoffice.test', password: TEST_PASSWORD });
+    expect(res.status).toBe(200);
+    expect((res.body as AuthBody).user.role).toBe('ADMIN');
+  });
+
+  it.each([
+    ['missing password', { email: 'priya@example.com' }, 'password'],
+    ['empty password', { email: 'priya@example.com', password: '' }, 'password'],
+    [
+      '201-character password',
+      { email: 'priya@example.com', password: 'p'.repeat(201) },
+      'password',
+    ],
+    ['malformed email', { email: 'priya', password: TEST_PASSWORD }, 'email'],
+    [
+      'unknown key',
+      { email: 'priya@example.com', password: TEST_PASSWORD, remember: true },
+      'remember',
+    ],
+  ])('%s → 400 VALIDATION_ERROR on that field', async (_label, body, field) => {
+    const res = await login(body);
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toEqual([field]);
   });
 });
