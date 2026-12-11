@@ -3,7 +3,11 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { requireAdmin } from '../../middleware/requireAdmin.js';
 import { validate } from '../../middleware/validate.js';
 import * as eventsController from './events.controller.js';
-import { createEventBodySchema, listEventsQuerySchema } from './events.schemas.js';
+import {
+  createEventBodySchema,
+  listEventsQuerySchema,
+  searchEventsQuerySchema,
+} from './events.schemas.js';
 
 // Chain per route: authenticate → requireAdmin (admin routes) → validate → controller,
 // giving the check order 401 → 403 → 400 (DEC-059). Authentication is mounted per route,
@@ -34,4 +38,12 @@ eventsRouter.get(
   requireAdminForIncludePast,
   validate({ query: listEventsQuerySchema }),
   eventsController.list,
+);
+
+// Registered before any /:id route so "search" is never parsed as an id (DEC-027).
+eventsRouter.get(
+  '/search',
+  authenticate,
+  validate({ query: searchEventsQuerySchema }),
+  eventsController.search,
 );

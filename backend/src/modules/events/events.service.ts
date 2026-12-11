@@ -2,7 +2,12 @@ import type { Event, Prisma } from '@prisma/client';
 import { dbNow } from '../../db/dbNow.js';
 import { prisma } from '../../db/prisma.js';
 import { validationError } from '../../errors/AppError.js';
-import type { CreateEventInput, ListEventsQuery, Pagination } from './events.schemas.js';
+import type {
+  CreateEventInput,
+  ListEventsQuery,
+  Pagination,
+  SearchEventsQuery,
+} from './events.schemas.js';
 
 const pastStartsAt = () =>
   validationError('Request validation failed.', [
@@ -53,4 +58,15 @@ async function findPage(
 export async function listEvents({ includePast, ...paging }: ListEventsQuery): Promise<EventPage> {
   const where = includePast ? { deletedAt: null } : upcomingWhere(await dbNow());
   return findPage(where, paging);
+}
+
+/** Upcoming events narrowed by the filters that are present; never past or deleted ones. */
+export async function searchEvents({
+  page,
+  pageSize,
+  ...filters
+}: SearchEventsQuery): Promise<EventPage> {
+  const where: Prisma.EventWhereInput = { ...upcomingWhere(await dbNow()) };
+  if (filters.name) where.name = { contains: filters.name, mode: 'insensitive' };
+  return findPage(where, { page, pageSize });
 }

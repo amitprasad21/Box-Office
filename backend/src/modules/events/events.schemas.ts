@@ -91,3 +91,11 @@ export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
 
 /** The parsed page and pageSize, shared by list and search. */
 export type Pagination = Pick<ListEventsQuery, 'page' | 'pageSize'>;
+
+/** Search filters, all optional and AND-combined (BR-15). */
+export const searchEventsQuerySchema = z.strictObject({
+  ...paginationShape,
+  name: z.string().trim().max(120, { error: 'Must be at most 120 characters.' }).optional(),
+});
+
+export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;
