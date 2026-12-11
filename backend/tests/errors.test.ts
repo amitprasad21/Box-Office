@@ -1,6 +1,10 @@
+import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { createApp } from '../src/app.js';
+import { AppError } from '../src/errors/AppError.js';
+import { errorHandler } from '../src/middleware/errorHandler.js';
 import { expectError } from './helpers/expectError.js';
 
 describe('unknown routes (DEC-058)', () => {
@@ -43,5 +47,67 @@ describe('JSON body parsing (DEC-058)', () => {
       .set('Content-Type', 'application/json')
       .send(JSON.stringify({ blob: 'x'.repeat(99 * 1024) }));
     expectError(res, 404, 'NOT_FOUND');
+  });
+});
+
+/** A throwaway app whose only route throws `error`, followed by the real errorHandler. */
+function appThrowing(error: unknown) {
+  const app = express();
+  app.get('/boom', () => {
+    throw error;
+  });
+  app.use(errorHandler);
+  return app;
+}
+
+describe('errorHandler mapping (DEC-023, DEC-032)', () => {
+  it('an unknown thrown error returns 500 INTERNAL_ERROR with a generic message and no stack', async () => {
+    const res = await request(appThrowing(new Error('db password is hunter2'))).get('/boom');
+    expectError(res, 500, 'INTERNAL_ERROR');
+    expect(res.body.error.message).toBe('Something went wrong. Please try again later.');
+    expect(JSON.stringify(res.body)).not.toMatch(/hunter2|at .*\.ts/);
+  });
+
+  it.each([
+    ['UNAUTHENTICATED', 401],
+    ['FORBIDDEN', 403],
+    ['NOT_FOUND', 404],
+    ['EVENT_STARTED', 409],
+    ['INSUFFICIENT_SEATS', 409],
+    ['RATE_LIMITED', 429],
+  ] as const)('an AppError %s maps to status %i with its own message', async (code, status) => {
+    const res = await request(appThrowing(new AppError(code, 'Specific message.'))).get('/boom');
+    expectError(res, status, code);
+    expect(res.body.error.message).toBe('Specific message.');
+  });
+
+  it('a VALIDATION_ERROR AppError keeps its details', async () => {
+    const details = [{ field: 'tickets', message: 'Too many.' }];
+    const res = await request(appThrowing(new AppError('VALIDATION_ERROR', 'Bad.', details))).get(
+      '/boom',
+    );
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(res.body.error.details).toEqual(details);
+  });
+
+  it('a ZodError returns 400 VALIDATION_ERROR with dotted field paths', async () => {
+    const schema = z.object({ seat: z.object({ row: z.number() }), name: z.string() });
+    const parsed = schema.safeParse({ seat: { row: 'A' }, name: 1 });
+    const res = await request(appThrowing(parsed.error)).get('/boom');
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(res.body.error.message).toBe('Request validation failed.');
+    expect(res.body.error.details.map((d: { field: string }) => d.field)).toEqual([
+      'seat.row',
+      'name',
+    ]);
+  });
+});
+
+describe('ZodError unknown keys', () => {
+  it('reports each unknown key by name as its field (API-SPECIFICATION 2.1)', async () => {
+    const parsed = z.strictObject({ name: z.string() }).safeParse({ name: 'x', role: 'ADMIN', x: 1 });
+    const res = await request(appThrowing(parsed.error)).get('/boom');
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(res.body.error.details.map((d: { field: string }) => d.field)).toEqual(['role', 'x']);
   });
 });
