@@ -17,7 +17,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function verifyToken(token: string): string | null {
   try {
     const payload = jwt.verify(token, env.JWT_SECRET, { algorithms: [ALGORITHM] });
-    if (typeof payload !== 'object' || typeof payload.sub !== 'string') return null;
+    // A signed token without exp would never expire (SEC-07).
+    if (typeof payload !== 'object' || typeof payload.exp !== 'number') return null;
+    if (typeof payload.sub !== 'string') return null;
     return UUID.test(payload.sub) ? payload.sub : null;
   } catch {
     return null;
