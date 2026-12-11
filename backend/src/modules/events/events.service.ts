@@ -10,6 +10,7 @@ import type {
   SearchEventsQuery,
   UpdateEventInput,
 } from './events.schemas.js';
+import { MAX_CAPACITY } from './events.schemas.js';
 
 const pastStartsAt = () =>
   validationError('Request validation failed.', [
@@ -135,13 +136,23 @@ export function addSeats(id: string, { seats }: AddSeatsInput): Promise<Event> {
   return prisma.$transaction(async (tx) => {
     const now = await dbNow(tx);
     const { count } = await tx.event.updateMany({
-      where: { id, deletedAt: null, startsAt: { gt: now } },
+      where: {
+        id,
+        deletedAt: null,
+        startsAt: { gt: now },
+        // The ceiling sits in the same guarded statement, so parallel calls cannot
+        // together push capacity above 100,000 (DEC-055, DEC-063).
+        capacity: { lte: MAX_CAPACITY - seats },
+      },
       data: { capacity: { increment: seats }, seatsAvailable: { increment: seats } },
     });
     if (count === 0) {
-      // Nothing matched: diagnose in check order 404 → 409 EVENT_STARTED.
+      // Nothing matched: diagnose in check order 404 → 409 EVENT_STARTED → 400 ceiling.
       const event = await loadVisibleEventOr404(tx, id);
       if (event.startsAt <= now) throw eventStarted();
+      throw validationError('Request validation failed.', [
+        { field: 'seats', message: `Total capacity cannot exceed ${MAX_CAPACITY}.` },
+      ]);
     }
     return tx.event.findUniqueOrThrow({ where: { id } });
   });
