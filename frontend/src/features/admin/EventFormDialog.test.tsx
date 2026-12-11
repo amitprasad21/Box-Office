@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { EventFormDialog } from './EventFormDialog';
 import { arijit } from './testEvents';
 import { renderWithProviders } from '../../test/renderWithProviders';
-import { fetchCall, stubFetch } from '../../test/fetchStub';
+import { errorBody, fetchCall, stubFetch } from '../../test/fetchStub';
 import { adminAuth } from '../../test/fixtures';
 
 function renderCreate() {
@@ -173,5 +173,83 @@ describe('EventFormDialog: create (TC-UI-ADM-02, TC-UI-ADM-04, AC-ADM-10)', () =
       'aria-disabled',
       'true',
     );
+  });
+});
+
+describe('EventFormDialog: create errors (TC-UI-ADM-03)', () => {
+  it('shows EVENT_CODE_TAKEN under Code and keeps the values', async () => {
+    stubFetch({ status: 409, body: errorBody('EVENT_CODE_TAKEN') });
+    const { onClose } = renderCreate();
+    const user = await fillValidCreate();
+
+    await submit(user);
+
+    await waitFor(() =>
+      expect(field('Code')).toHaveAccessibleDescription(
+        /This event code is already in use\. Choose another\./,
+      ),
+    );
+    expect(field('Code')).toBeInvalid();
+    expect(field('Code')).toHaveFocus();
+    expect(field('Name')).toHaveValue('Arijit Live');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('maps VALIDATION_ERROR details to fields, ticketPriceCents to the price field', async () => {
+    stubFetch({
+      status: 400,
+      body: errorBody('VALIDATION_ERROR', 'Some fields are invalid.', [
+        { field: 'ticketPriceCents', message: 'Price must be at most ₹1,00,000.' },
+        { field: 'startsAt', message: 'Start time must be in the future.' },
+      ]),
+    });
+    renderCreate();
+    const user = await fillValidCreate();
+
+    await submit(user);
+
+    await waitFor(() =>
+      expect(field('Ticket price (₹)')).toHaveAccessibleDescription(
+        'Price must be at most ₹1,00,000.',
+      ),
+    );
+    expect(field('Starts at')).toHaveAccessibleDescription(/Start time must be in the future\./);
+    expect(within(dialog()).getByRole('alert')).toBeEmptyDOMElement();
+  });
+
+  it('puts unmatched details and other errors in the form alert', async () => {
+    stubFetch(
+      {
+        status: 400,
+        body: errorBody('VALIDATION_ERROR', 'Invalid.', [{ field: 'body', message: 'Bad.' }]),
+      },
+      { status: 403, body: errorBody('FORBIDDEN') },
+    );
+    renderCreate();
+    const user = await fillValidCreate();
+
+    await submit(user);
+    const alert = within(dialog()).getByRole('alert');
+    await waitFor(() => expect(alert).toHaveTextContent('Some fields need attention.'));
+
+    await submit(user);
+    await waitFor(() =>
+      expect(alert).toHaveTextContent(
+        "You don't have permission to do that. If your role changed, log out and in again.",
+      ),
+    );
+  });
+
+  it('clears a field error when that field changes', async () => {
+    stubFetch({ status: 409, body: errorBody('EVENT_CODE_TAKEN') });
+    renderCreate();
+    const user = await fillValidCreate();
+    await submit(user);
+    await waitFor(() => expect(field('Code')).toBeInvalid());
+
+    await user.clear(field('Code'));
+    await user.type(field('Code'), 'ARJ-25');
+
+    expect(field('Code')).not.toBeInvalid();
   });
 });
