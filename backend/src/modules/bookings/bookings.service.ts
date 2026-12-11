@@ -75,3 +75,12 @@ export async function bookTickets(userId: string, eventId: string, tickets: numb
     });
   });
 }
+
+/** The caller's bookings, newest first; one query on the (userId, createdAt) index (DEC-063). */
+export async function listMyBookings(userId: string) {
+  return prisma.booking.findMany({
+    where: { userId },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    include: { event: { select: eventSummarySelect } },
+  });
+}

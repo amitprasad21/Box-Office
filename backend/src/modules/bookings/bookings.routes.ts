@@ -15,3 +15,5 @@ bookingsRouter.post(
   validate({ params: idParamsSchema, body: bookBodySchema }),
   bookingsController.book,
 );
+
+bookingsRouter.get('/bookings/me', authenticate, bookingsController.listMine);

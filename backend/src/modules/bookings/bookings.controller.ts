@@ -9,3 +9,8 @@ export async function book(req: Request, res: Response): Promise<void> {
   const booking = await bookingsService.bookTickets(req.user!.id, id, tickets);
   res.status(201).json(toBookingDto(booking));
 }
+
+export async function listMine(req: Request, res: Response): Promise<void> {
+  const bookings = await bookingsService.listMyBookings(req.user!.id);
+  res.status(200).json({ items: bookings.map(toBookingDto) });
+}
