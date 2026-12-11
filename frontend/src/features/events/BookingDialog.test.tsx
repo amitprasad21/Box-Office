@@ -5,7 +5,9 @@ import { BookingDialog } from './BookingDialog';
 import { EventsPage } from './EventsPage';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import { errorBody, fetchCall, stubFetch } from '../../test/fetchStub';
-import { eventA, pageOf, userAuth } from '../../test/fixtures';
+import { Route, Routes, useLocation } from 'react-router';
+import { formatDateTime } from '../../lib/format';
+import { bookingA, eventA, pageOf, userAuth } from '../../test/fixtures';
 
 const event = { ...eventA, seatsAvailable: 3 };
 
@@ -187,5 +189,77 @@ describe('BookingDialog: errors (T-P6.7)', () => {
       'Something went wrong on our side. Try again in a moment.',
     );
     expect(confirm()).toBeEnabled();
+  });
+});
+
+describe('BookingDialog: success state (T-P6.8)', () => {
+  // A server total that differs from price × tickets proves the UI shows the response.
+  const created = { ...bookingA, totalPriceCents: 300000 };
+
+  function Probe() {
+    return <output aria-label="location">{useLocation().pathname}</output>;
+  }
+
+  it('booking success shows server total and moves focus (TC-UI-BOOK-07)', async () => {
+    stubFetch({ status: 201, body: created });
+    const { queryClient } = renderDialog();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Increase tickets' }));
+    await user.click(confirm());
+
+    const heading = await screen.findByRole('heading', { name: "You're booked" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    const dialog = within(screen.getByRole('dialog', { name: "You're booked" }));
+    expect(dialog.getByText('2 tickets · Monsoon Beats Live')).toBeInTheDocument();
+    expect(dialog.getByText('Total')).toBeInTheDocument();
+    expect(dialog.getByText('₹3,000.00')).toBeInTheDocument();
+    expect(dialog.getByText(`Booked on ${formatDateTime(created.createdAt)}`)).toBeInTheDocument();
+    expect(dialog.getByText(created.event.code)).toBeInTheDocument();
+    expect(dialog.queryByText(/paid/i)).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText('Tickets')).not.toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['events'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['bookings', 'me'] });
+  });
+
+  it('"View my bookings" closes and goes to /bookings', async () => {
+    stubFetch({ status: 201, body: created });
+    const onClose = vi.fn();
+    renderWithProviders(
+      <>
+        <Routes>
+          <Route path="*" element={<BookingDialog event={event} open onClose={onClose} />} />
+        </Routes>
+        <Probe />
+      </>,
+      { auth: userAuth },
+    );
+    const user = userEvent.setup();
+
+    await user.click(confirm());
+    await user.click(await screen.findByRole('button', { name: 'View my bookings' }));
+
+    expect(screen.getByRole('status', { name: 'location' })).toHaveTextContent('/bookings');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('"Done" closes and returns focus to the card\'s Book button', async () => {
+    stubFetch(
+      { status: 200, body: pageOf([event]) },
+      { status: 201, body: { ...bookingA, tickets: 1, totalPriceCents: 149900 } },
+      { status: 200, body: pageOf([{ ...event, seatsAvailable: 2 }]) },
+    );
+    renderWithProviders(<EventsPage />, { auth: userAuth });
+    const user = userEvent.setup();
+    const card = within(await screen.findByRole('article', { name: event.name }));
+    await user.click(card.getByRole('button', { name: 'Book' }));
+    await user.click(confirm());
+
+    await user.click(await screen.findByRole('button', { name: 'Done' }));
+
+    await waitFor(() => expect(card.getByRole('button', { name: 'Book' })).toHaveFocus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(card.getByText('2 of 500 seats left')).toBeInTheDocument();
   });
 });
