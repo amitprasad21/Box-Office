@@ -5,6 +5,7 @@ import {
   formatPrice,
   localDayEndIso,
   localDayStartIso,
+  rupeesToPaise,
   toDateTimeLocal,
 } from './format';
 
@@ -71,4 +72,28 @@ describe('local day bounds (TC-UNIT-UI-05, DEC-061)', () => {
   it('converts the local end of a day (23:59:59.999) to ISO UTC', () => {
     expect(localDayEndIso('2027-03-14')).toBe('2027-03-14T18:29:59.999Z');
   });
+});
+
+describe('rupeesToPaise (TC-UNIT-UI-04)', () => {
+  it.each([
+    ['0.29', 29],
+    ['1499', 149900],
+    ['1499.5', 149950],
+    ['1000.50', 100050],
+    ['0', 0],
+    [' 1499.00 ', 149900],
+  ])('converts %j to %i paise without float artefacts', (input, paise) => {
+    expect(rupeesToPaise(input)).toBe(paise);
+  });
+
+  it.each(['1499.999', '0.001'])('rejects more than 2 decimals (%j)', (input) => {
+    expect(rupeesToPaise(input)).toBeNull();
+  });
+
+  it.each(['', '  ', 'abc', '-1', '1e3', '1,499', '.', '12.'])(
+    'rejects input that is not a plain amount (%j)',
+    (input) => {
+      expect(rupeesToPaise(input)).toBeNull();
+    },
+  );
 });
