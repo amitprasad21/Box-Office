@@ -113,6 +113,13 @@ export interface RequestOptions {
 
 const TOKEN_KEY = 'auth.token';
 
+let onUnauthenticated: (() => void) | null = null;
+
+/** AuthProvider registers `() => logout('expired')` here on mount (FRONTEND-ARCHITECTURE §4). */
+export function setOnUnauthenticated(handler: (() => void) | null): void {
+  onUnauthenticated = handler;
+}
+
 function baseUrl(): string {
   return `${import.meta.env.VITE_API_URL ?? ''}/api`;
 }
@@ -141,6 +148,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   }
+
+  // A 401 on login/register is a form error; anywhere else the session has ended (DEC-060).
+  if (response.status === 401 && !path.startsWith('/auth/')) onUnauthenticated?.();
 
   const payload: unknown = await response.json().catch(() => undefined);
   if (isEnvelope(payload)) {
