@@ -2,3 +2,5 @@ dist
 coverage
 reports
 package-lock.json
+playwright-report
+test-results
