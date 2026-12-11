@@ -53,3 +53,16 @@ export function useSaveEvent(eventId?: string) {
     },
   });
 }
+
+/** POST /api/events/:id/add-seats; the 200 response replaces the preview (§7.2). */
+export function useAddSeats(eventId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (seats: number) =>
+      apiRequest<Event>(`${eventPath(eventId)}/add-seats`, { method: 'POST', body: { seats } }),
+    onSuccess: () => void invalidate(queryClient, [EVENTS]),
+    onError: (error) => {
+      if (isStale(error)) void invalidate(queryClient, [EVENTS]);
+    },
+  });
+}
