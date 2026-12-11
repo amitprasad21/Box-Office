@@ -1,4 +1,4 @@
-# Lint, type-check, test and audit on every push and pull request to main (DEC-067).
+# Backend: lint, type-check, test, audit. Frontend: lint, type-check, test, build (DEC-067).
 # E2E stays local: Playwright browsers are not installed in CI.
 name: CI
 
@@ -83,3 +83,34 @@ jobs:
 
       - name: Audit dependencies (SEC-16)
         run: npm audit --audit-level=high
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
