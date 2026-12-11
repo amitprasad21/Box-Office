@@ -5,7 +5,7 @@ import { createUpcomingEvent, createUser } from './helpers/factories.js';
 // The CHECKs and FKs are a backstop under Zod and the conditional updates
 // (DATABASE-DESIGN section 4). Each rejection must leave the row unchanged.
 
-describe('database constraints', () => {
+describe('database constraints (BR-10, DEC-012, DEC-055)', () => {
   it('rejects seatsAvailable above capacity', async () => {
     const event = await createUpcomingEvent({ capacity: 5 });
     await expect(
