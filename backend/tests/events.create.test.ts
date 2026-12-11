@@ -2,6 +2,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
+import { dbNow } from './helpers/db.js';
 import { detailFields, expectError } from './helpers/expectError.js';
 import { EVENT_KEYS, type EventBody } from './helpers/events.js';
 import { authHeader, buildEventInput, createAdmin, createUser } from './helpers/factories.js';
@@ -167,4 +168,20 @@ describe('POST /api/events: field validation (BR-20, BR-21, BR-11)', () => {
       expect(res.status).toBe(201);
     },
   );
+});
+
+describe('POST /api/events: startsAt must be in the future by the DB clock (BR-06)', () => {
+  it('rejects startsAt one minute ago with 400 on startsAt and creates no row', async () => {
+    const past = new Date((await dbNow()).getTime() - 60_000).toISOString();
+    const res = await createAsAdmin(await buildEventInput({ startsAt: past }));
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toEqual(['startsAt']);
+    expect(await prisma.event.count()).toBe(0);
+  });
+
+  it('accepts startsAt one hour ahead', async () => {
+    const future = new Date((await dbNow()).getTime() + 3_600_000).toISOString();
+    const res = await createAsAdmin(await buildEventInput({ startsAt: future }));
+    expect(res.status).toBe(201);
+  });
 });
