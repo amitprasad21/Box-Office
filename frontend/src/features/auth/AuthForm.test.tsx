@@ -1,23 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes, useLocation, type InitialEntry } from 'react-router';
+import { Route, Routes, useLocation, useNavigate, type InitialEntry } from 'react-router';
 import { LoginPage } from './LoginPage';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import { errorBody, fetchCall, stubFetch } from '../../test/fetchStub';
 import { priya } from '../../test/fixtures';
 
-function Elsewhere() {
+function LocationProbe() {
   const location = useLocation();
-  return <output aria-label="location">{location.pathname + location.search}</output>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <output aria-label="location">{location.pathname + location.search}</output>
+      <button type="button" onClick={() => navigate(-1)}>
+        Browser back
+      </button>
+    </>
+  );
 }
 
 function renderLogin(route: InitialEntry = '/login') {
   return renderWithProviders(
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="*" element={<Elsewhere />} />
-    </Routes>,
+    <>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*" element={null} />
+      </Routes>
+      <LocationProbe />
+    </>,
     { route },
   );
 }
@@ -134,5 +145,127 @@ describe('AuthForm: login mode (T-P6.1)', () => {
 
     await user.click(button);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AuthForm: register mode (T-P6.2)', () => {
+  it('?mode=register shows "Create an account" and the switch links toggle the URL', async () => {
+    renderLogin();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('link', { name: 'Create an account' }));
+
+    expect(location()).toBe('/login?mode=register');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Create an account' });
+    expect(heading).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Log in' }));
+
+    expect(location()).toBe('/login?mode=login');
+    expect(screen.getByRole('heading', { level: 1, name: 'Log in' })).toBeInTheDocument();
+  });
+
+  it('the Back button restores the previous mode', async () => {
+    renderLogin();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('link', { name: 'Create an account' }));
+    await user.click(screen.getByRole('button', { name: 'Browser back' }));
+
+    expect(location()).toBe('/login');
+    expect(screen.getByRole('heading', { level: 1, name: 'Log in' })).toBeInTheDocument();
+  });
+
+  it('applies the name, email and password rules on the client (TC-UI-AUTH-05)', async () => {
+    const fetchMock = stubFetch();
+    renderLogin('/login?mode=register');
+    const user = userEvent.setup();
+
+    const password = screen.getByLabelText('Password');
+    expect(password).toHaveAttribute('autocomplete', 'new-password');
+    expect(password).toHaveAccessibleDescription('8 to 72 characters.');
+    expect(screen.getByLabelText('Name')).toHaveAttribute('autocomplete', 'name');
+
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(screen.getByLabelText('Name')).toHaveAccessibleDescription('Enter your name.');
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('Enter your email.');
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+
+    await user.type(screen.getByLabelText('Name'), 'Priya Sharma');
+    await user.type(screen.getByLabelText('Email'), 'priya.sharma@example.com');
+    await user.type(password, 'short12');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(password).toHaveAccessibleDescription('8 to 72 characters. Use 8 to 72 characters.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  async function fillRegister() {
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Name'), 'Priya Sharma');
+    await user.type(screen.getByLabelText('Email'), 'priya.sharma@example.com');
+    await user.type(screen.getByLabelText('Password'), 'Monsoon#2027');
+    return user;
+  }
+
+  it('register maps EMAIL_TAKEN to email field; "Log in instead" keeps the email', async () => {
+    stubFetch({ status: 409, body: errorBody('EMAIL_TAKEN') });
+    renderLogin('/login?mode=register');
+
+    const user = await fillRegister();
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    const email = screen.getByLabelText('Email');
+    await waitFor(() =>
+      expect(email).toHaveAccessibleDescription(
+        'An account with this email already exists. Log in instead.',
+      ),
+    );
+    expect(email).toBeInvalid();
+
+    await user.click(screen.getByRole('link', { name: 'Log in instead' }));
+
+    expect(location()).toBe('/login?mode=login');
+    expect(screen.getByLabelText('Email')).toHaveValue('priya.sharma@example.com');
+  });
+
+  it('maps server details to their fields (TC-UI-AUTH-06)', async () => {
+    stubFetch({
+      status: 400,
+      body: errorBody('VALIDATION_ERROR', 'Invalid request.', [
+        { field: 'name', message: 'Name must be 100 characters or fewer.' },
+      ]),
+    });
+    renderLogin('/login?mode=register');
+
+    const user = await fillRegister();
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Name')).toHaveAccessibleDescription(
+        'Name must be 100 characters or fewer.',
+      ),
+    );
+  });
+
+  it('logs the new user in, goes to /events and welcomes them (TC-UI-AUTH-04)', async () => {
+    const fetchMock = stubFetch({ status: 201, body: { token: 'new-token', user: priya } });
+    renderLogin('/login?mode=register');
+
+    const user = await fillRegister();
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    await waitFor(() => expect(location()).toBe('/events'));
+    const call = fetchCall(fetchMock);
+    expect(call.url).toBe('/api/auth/register');
+    expect(call.body).toEqual({
+      name: 'Priya Sharma',
+      email: 'priya.sharma@example.com',
+      password: 'Monsoon#2027',
+    });
+    expect(localStorage.getItem('auth.token')).toBe('new-token');
+    expect(screen.getByText('Welcome, Priya Sharma. Your account is ready.')).toBeInTheDocument();
   });
 });
