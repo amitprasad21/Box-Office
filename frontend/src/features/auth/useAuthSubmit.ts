@@ -13,3 +13,15 @@ export function useLogin() {
       apiRequest<AuthResponse>('/auth/login', { method: 'POST', body }),
   });
 }
+
+export interface RegisterBody extends LoginBody {
+  name: string;
+}
+
+/** POST /api/auth/register: creates a USER and returns a session (auto-login, DEC-025). */
+export function useRegister() {
+  return useMutation({
+    mutationFn: (body: RegisterBody) =>
+      apiRequest<AuthResponse>('/auth/register', { method: 'POST', body }),
+  });
+}

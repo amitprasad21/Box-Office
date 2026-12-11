@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { CircleAlert } from 'lucide-react';
 
 /** Box shared by Input, Select and date inputs (DESIGN-SYSTEM §13.2-13.4). */
@@ -15,7 +16,7 @@ export function controlClass(invalid: boolean): string {
 export const labelClass = 'text-label text-ink';
 
 /** ids for aria-describedby: hint first, then error. */
-export function describedBy(id: string, hint?: string, error?: string): string | undefined {
+export function describedBy(id: string, hint?: ReactNode, error?: ReactNode): string | undefined {
   const ids = [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean);
   return ids.length ? ids.join(' ') : undefined;
 }
@@ -30,7 +31,7 @@ export function FieldHint({ id, hint }: { id: string; hint?: string }) {
 }
 
 /** Inline field error (DESIGN-SYSTEM §13.15) with the M8 reveal. */
-export function FieldError({ id, error }: { id: string; error?: string }) {
+export function FieldError({ id, error }: { id: string; error?: ReactNode }) {
   if (!error) return null;
   return (
     <p id={`${id}-error`} className="t-error-msg flex items-start gap-1 text-body-sm text-danger">

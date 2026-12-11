@@ -5,7 +5,8 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   label: string;
   name: string;
   hint?: string;
-  error?: string;
+  /** Usually a string; may hold an inline link (e.g. "Log in instead"). */
+  error?: ReactNode;
   /** Leading adornment such as "₹" or a Search icon; decorative, hidden from assistive tech. */
   adornment?: ReactNode;
   ref?: Ref<HTMLInputElement>;
