@@ -13,3 +13,6 @@ export const bookBodySchema = z.strictObject({
     .max(TICKETS_MAX, { error: TICKETS_MESSAGE }),
 });
 export type BookInput = z.infer<typeof bookBodySchema>;
+
+/** Cancel takes no body: none or {} is accepted, any field is rejected (DEC-063). */
+export const cancelBodySchema = z.strictObject({});

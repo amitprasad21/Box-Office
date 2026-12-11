@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
-import { conflict, notFound, type AppError } from '../../errors/AppError.js';
+import { conflict, forbidden, notFound, type AppError } from '../../errors/AppError.js';
 
 /** The database clock, read once per transaction (DEC-056). */
 async function dbNow(tx: Prisma.TransactionClient): Promise<Date> {
@@ -95,6 +95,8 @@ export async function cancelBooking(userId: string, bookingId: string) {
     select: { userId: true, eventId: true, tickets: true },
   });
   if (!booking) throw notFound('Booking not found.');
+  // Ownership before state (DEC-059); admins get 403 too (DEC-032). userId never changes.
+  if (booking.userId !== userId) throw forbidden('You can only cancel your own bookings.');
 
   return prisma.$transaction(async (tx) => {
     const now = await dbNow(tx);
