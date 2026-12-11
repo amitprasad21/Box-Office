@@ -44,3 +44,27 @@ export class AppError extends Error {
     this.status = STATUS[code];
   }
 }
+
+// Factories so services read as intent: `throw notFound('Event not found.')`.
+
+export const validationError = (message: string, details?: ErrorDetail[]): AppError =>
+  new AppError('VALIDATION_ERROR', message, details);
+
+export const unauthenticated = (message = 'Authentication required.'): AppError =>
+  new AppError('UNAUTHENTICATED', message);
+
+export const forbidden = (
+  message = 'You do not have permission to perform this action.',
+): AppError => new AppError('FORBIDDEN', message);
+
+export const notFound = (message: string): AppError => new AppError('NOT_FOUND', message);
+
+export const conflict = (
+  code:
+    | 'EVENT_CODE_TAKEN'
+    | 'EMAIL_TAKEN'
+    | 'INSUFFICIENT_SEATS'
+    | 'EVENT_STARTED'
+    | 'ALREADY_CANCELLED',
+  message: string,
+): AppError => new AppError(code, message);
