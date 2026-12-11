@@ -1,7 +1,7 @@
 import type { Event, Prisma } from '@prisma/client';
 import { dbNow } from '../../db/dbNow.js';
 import { prisma } from '../../db/prisma.js';
-import { notFound, validationError } from '../../errors/AppError.js';
+import { conflict, notFound, validationError } from '../../errors/AppError.js';
 import type {
   CreateEventInput,
   ListEventsQuery,
@@ -101,13 +101,19 @@ export async function searchEvents({
 }
 
 const eventNotFound = () => notFound('Event not found.');
+const eventStarted = () => conflict('EVENT_STARTED', 'This event has already started.');
 
 /** Replaces an event's detail fields; never writes capacity or seatsAvailable (BR-09). */
 export function updateEvent(id: string, input: UpdateEventInput): Promise<Event> {
   return prisma.$transaction(async (tx) => {
+    const now = await dbNow(tx);
     const event = await tx.event.findFirst({ where: { id, deletedAt: null } });
     if (!event) throw eventNotFound();
-    const { count } = await tx.event.updateMany({ where: { id, deletedAt: null }, data: input });
+    if (event.startsAt <= now) throw eventStarted();
+    const { count } = await tx.event.updateMany({
+      where: { id, deletedAt: null, startsAt: { gt: now } },
+      data: input,
+    });
     if (count === 0) throw eventNotFound(); // deleted between load and write
     return tx.event.findUniqueOrThrow({ where: { id } });
   });
