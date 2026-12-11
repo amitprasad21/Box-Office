@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { prisma } from '../src/db/prisma.js';
@@ -216,5 +216,42 @@ describe('POST /api/auth/login: success (REQ-04, REQ-05)', () => {
     const res = await login(body);
     expectError(res, 400, 'VALIDATION_ERROR');
     expect(detailFields(res)).toEqual([field]);
+  });
+});
+
+describe('POST /api/auth/login: generic failure (BR-19, SEC-02, DEC-060)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('unknown email and wrong password give the identical 401 body', async () => {
+    await createUser({ email: 'priya@example.com' });
+    const wrongPassword = await login({ email: 'priya@example.com', password: 'Wrong-pass-1' });
+    const unknownEmail = await login({ email: 'nobody@example.com', password: 'Wrong-pass-1' });
+
+    expectError(wrongPassword, 401, 'UNAUTHENTICATED');
+    expect(wrongPassword.body).toEqual({
+      error: { code: 'UNAUTHENTICATED', message: 'Invalid email or password.' },
+    });
+    expect(unknownEmail.status).toBe(wrongPassword.status);
+    expect(unknownEmail.text).toBe(wrongPassword.text);
+  });
+
+  it('a 7-character password is not rejected by validation, only by credentials', async () => {
+    await createUser({ email: 'priya@example.com' });
+    const res = await login({ email: 'priya@example.com', password: 'short77' });
+    expectError(res, 401, 'UNAUTHENTICATED');
+  });
+
+  it('an unknown email still runs one bcrypt.compare against a dummy hash', async () => {
+    const compare = vi.spyOn(bcrypt, 'compare');
+    const res = await login({ email: 'nobody@example.com', password: 'Wrong-pass-1' });
+    expectError(res, 401, 'UNAUTHENTICATED');
+    expect(compare).toHaveBeenCalledTimes(1);
+    const [password, hash] = compare.mock.calls[0]!;
+    expect(password).toBe('Wrong-pass-1');
+    // Same work factor as real hashes, so both failure paths take the same time.
+    const cost = String(env.bcryptCost).padStart(2, '0');
+    expect(hash).toMatch(new RegExp(`^\\$2[aby]\\$${cost}\\$`));
   });
 });
