@@ -1,13 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { useAuth } from './AuthContext';
+import { apiRequest } from '../lib/api';
 import { renderWithProviders } from '../test/renderWithProviders';
+import { errorBody, stubFetch } from '../test/fetchStub';
 import { admin, adminAuth, priya, userAuth } from '../test/fixtures';
 
 function AuthProbe() {
-  const { token, user, isAuthenticated, isAdmin, login } = useAuth();
+  const { token, user, isAuthenticated, isAdmin, login, logout } = useAuth();
   const location = useLocation();
   const reason = (location.state as { reason?: string } | null)?.reason ?? 'none';
   return (
@@ -20,6 +22,12 @@ function AuthProbe() {
       <p>reason: {reason}</p>
       <button type="button" onClick={() => login(adminAuth.token, admin)}>
         log in as admin
+      </button>
+      <button type="button" onClick={() => logout('expired')}>
+        expire
+      </button>
+      <button type="button" onClick={() => logout()}>
+        log out
       </button>
     </div>
   );
@@ -83,5 +91,77 @@ describe('AuthProvider: hydration and login', () => {
 
     renderWithProviders(<AuthProbe />, { auth: adminAuth });
     expect(screen.getByText('admin: true')).toBeInTheDocument();
+  });
+});
+
+describe('AuthProvider: logout, cross-tab and expired sessions', () => {
+  it("logout('expired') clears storage and the query cache and goes to /login with the reason", async () => {
+    const { queryClient } = renderWithProviders(<AuthProbe />, {
+      auth: userAuth,
+      route: '/bookings',
+    });
+    queryClient.setQueryData(['bookings', 'me'], { items: ['previous user data'] });
+    const clear = vi.spyOn(queryClient, 'clear');
+
+    await userEvent.click(screen.getByRole('button', { name: 'expire' }));
+
+    expect(localStorage.getItem('auth.token')).toBeNull();
+    expect(localStorage.getItem('auth.user')).toBeNull();
+    expect(clear).toHaveBeenCalled();
+    expect(queryClient.getQueryData(['bookings', 'me'])).toBeUndefined();
+    expect(screen.getByText('authenticated: false')).toBeInTheDocument();
+    expect(screen.getByText('path: /login')).toBeInTheDocument();
+    expect(screen.getByText('reason: expired')).toBeInTheDocument();
+  });
+
+  it('logout() without a reason goes to /login with no reason', async () => {
+    renderWithProviders(<AuthProbe />, { auth: userAuth });
+
+    await userEvent.click(screen.getByRole('button', { name: 'log out' }));
+
+    expect(screen.getByText('path: /login')).toBeInTheDocument();
+    expect(screen.getByText('reason: none')).toBeInTheDocument();
+  });
+
+  it('logs out when another tab removes auth.token', () => {
+    renderWithProviders(<AuthProbe />, { auth: userAuth });
+
+    act(() => {
+      localStorage.removeItem('auth.token');
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'auth.token',
+          oldValue: 'user-token',
+          newValue: null,
+          storageArea: localStorage,
+        }),
+      );
+    });
+
+    expect(screen.getByText('authenticated: false')).toBeInTheDocument();
+    expect(screen.getByText('path: /login')).toBeInTheDocument();
+  });
+
+  it('ignores storage events for other keys', () => {
+    renderWithProviders(<AuthProbe />, { auth: userAuth });
+
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'something.else', newValue: null }));
+    });
+
+    expect(screen.getByText('authenticated: true')).toBeInTheDocument();
+  });
+
+  it('registers the unauthenticated handler on mount: a session 401 logs out as expired', async () => {
+    renderWithProviders(<AuthProbe />, { auth: userAuth });
+    stubFetch({ status: 401, body: errorBody('UNAUTHENTICATED', 'Authentication required.') });
+
+    await act(async () => {
+      await apiRequest('/events').catch(() => undefined);
+    });
+
+    await waitFor(() => expect(screen.getByText('reason: expired')).toBeInTheDocument());
+    expect(screen.getByText('path: /login')).toBeInTheDocument();
+    expect(localStorage.getItem('auth.token')).toBeNull();
   });
 });
