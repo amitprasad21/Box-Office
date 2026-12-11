@@ -2,15 +2,15 @@ import type { Event, Prisma } from '@prisma/client';
 import { dbNow, type DbClient } from '../../db/dbNow.js';
 import { prisma } from '../../db/prisma.js';
 import { conflict, notFound, validationError } from '../../errors/AppError.js';
-import type {
-  AddSeatsInput,
-  CreateEventInput,
-  ListEventsQuery,
-  Pagination,
-  SearchEventsQuery,
-  UpdateEventInput,
+import {
+  MAX_CAPACITY,
+  type AddSeatsInput,
+  type CreateEventInput,
+  type ListEventsQuery,
+  type Pagination,
+  type SearchEventsQuery,
+  type UpdateEventInput,
 } from './events.schemas.js';
-import { MAX_CAPACITY } from './events.schemas.js';
 
 const pastStartsAt = () =>
   validationError('Request validation failed.', [
@@ -112,6 +112,16 @@ async function loadVisibleEventOr404(tx: DbClient, id: string): Promise<Event> {
   return event;
 }
 
+/**
+ * A guarded event write matched no row: re-read and throw in check order, 404 (unknown or
+ * deleted) → 409 EVENT_STARTED. Returns normally when neither applies, so the caller can
+ * report its own remaining reason.
+ */
+async function diagnoseEventWriteFailure(tx: DbClient, id: string, now: Date): Promise<void> {
+  const event = await loadVisibleEventOr404(tx, id);
+  if (event.startsAt <= now) throw eventStarted();
+}
+
 /** Replaces an event's detail fields; never writes capacity or seatsAvailable (BR-09). */
 export function updateEvent(id: string, input: UpdateEventInput): Promise<Event> {
   return prisma.$transaction(async (tx) => {
@@ -123,7 +133,11 @@ export function updateEvent(id: string, input: UpdateEventInput): Promise<Event>
       where: { id, deletedAt: null, startsAt: { gt: now } },
       data: input,
     });
-    if (count === 0) throw eventNotFound(); // deleted between load and write
+    if (count === 0) {
+      // Deleted or started between load and write.
+      await diagnoseEventWriteFailure(tx, id, now);
+      throw eventNotFound();
+    }
     return tx.event.findUniqueOrThrow({ where: { id } });
   });
 }
@@ -147,9 +161,8 @@ export function addSeats(id: string, { seats }: AddSeatsInput): Promise<Event> {
       data: { capacity: { increment: seats }, seatsAvailable: { increment: seats } },
     });
     if (count === 0) {
-      // Nothing matched: diagnose in check order 404 → 409 EVENT_STARTED → 400 ceiling.
-      const event = await loadVisibleEventOr404(tx, id);
-      if (event.startsAt <= now) throw eventStarted();
+      // Nothing matched: 404 → 409 EVENT_STARTED, otherwise the 400 ceiling.
+      await diagnoseEventWriteFailure(tx, id, now);
       throw validationError('Request validation failed.', [
         { field: 'seats', message: `Total capacity cannot exceed ${MAX_CAPACITY}.` },
       ]);
