@@ -193,6 +193,11 @@ From the real app running on seeded local data.
 | ![Login](docs/screenshots/login.png) Login | ![Events](docs/screenshots/events.png) Events |
 | ![Booking dialog](docs/screenshots/booking-dialog.png) Booking dialog | ![Booking success](docs/screenshots/booking-success.png) Booking confirmed |
 | ![My bookings](docs/screenshots/my-bookings.png) My Bookings | ![Admin events](docs/screenshots/admin-events.png) Admin events |
+| ![Register with a validation error](docs/screenshots/register-error.png) Register, validation error | ![Filters applied](docs/screenshots/filters-applied.png) Filters applied |
+| ![Sold-out event](docs/screenshots/sold-out.png) Sold-out event, Book disabled | ![Cancel confirmation](docs/screenshots/cancel-confirmation.png) Cancel confirmation |
+| ![Edit event](docs/screenshots/admin-edit-event.png) Admin: edit event | ![Add seats](docs/screenshots/admin-add-seats.png) Admin: add seats |
+| ![Delete event](docs/screenshots/admin-delete-event.png) Admin: delete confirmation | ![Empty bookings](docs/screenshots/empty-bookings.png) Empty state |
+| ![Loading skeleton](docs/screenshots/loading-skeleton.png) Loading skeleton | |
 
 ![Events at mobile width](docs/screenshots/mobile-events.png)
 

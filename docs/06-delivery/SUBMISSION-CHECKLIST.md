@@ -36,21 +36,21 @@ Root `README.md` (DEL-02):
 - [ ] **Test environment**: `backend/.env.test` with its own `DATABASE_URL` for the test database (DEC-060); E2E runs against that database, reset and seeded in Playwright global setup.
 - [x] **Running tests**: backend, frontend, E2E, coverage, how to regenerate the test report.
 - [ ] Setup was **followed literally on a fresh clone** (or from the bundle) in a new folder, with a new Docker volume, and worked without undocumented steps.
-- [ ] **Screenshots** embedded (stored in `docs/screenshots/` (DEC-062)), taken from the real running app, no mock-ups:
+- [x] **Screenshots** embedded (stored in `docs/screenshots/` (DEC-062)), taken from the real running app, no mock-ups:
   - [x] `/login`: login form (poster layout)
-  - [ ] `/login`: register mode, with a field validation error
+  - [x] `/login`: register mode, with a field validation error
   - [x] `/events`: card grid with filter bar
-  - [ ] `/events`: filters applied (search results)
-  - [ ] `/events`: a card with Book disabled, "Sold out" and/or "Started"
+  - [x] `/events`: filters applied (search results)
+  - [x] `/events`: a card with Book disabled, "Sold out" and/or "Started"
   - [x] `/events`: booking dialog with ticket stepper and live total
   - [x] `/events`: booking success state (ticket stub)
   - [x] `/bookings`: My Bookings with a Cancel button on an eligible booking and cancelled/started bookings without it
-  - [ ] `/bookings`: cancel confirmation
+  - [x] `/bookings`: cancel confirmation
   - [x] `/admin/events`: table including past events
-  - [ ] `/admin/events`: create/edit event dialog
-  - [ ] `/admin/events`: add-seats dialog
-  - [ ] `/admin/events`: delete confirmation
-  - [ ] At least one empty state and one loading skeleton
+  - [x] `/admin/events`: create/edit event dialog
+  - [x] `/admin/events`: add-seats dialog
+  - [x] `/admin/events`: delete confirmation
+  - [x] At least one empty state and one loading skeleton
   - [x] One mobile-width view (responsive, REQ-23)
 - [x] **"My AI Usage"** section exists with exactly that title (REQ-28):
   - [x] Which tools: Claude Code with Claude Opus 5.5, its subagents, and the skills actually used (Impeccable, transitions.dev, Playwright CLI); also states which were not used and why (design-extract, GSAP, React Bits, ECC; Ponytail as a principle).
