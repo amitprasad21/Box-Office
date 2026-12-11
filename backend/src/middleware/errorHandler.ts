@@ -8,6 +8,7 @@ import {
   validationError,
   type ErrorDetail,
 } from '../errors/AppError.js';
+import { zodIssueDetails } from '../errors/zodIssueDetails.js';
 
 /** Any route or method not matched by a router (DEC-058). */
 export const notFoundHandler: RequestHandler = (_req, _res, next) => {
@@ -62,17 +63,4 @@ function bodyParserType(err: unknown): string | undefined {
 function uniqueTarget(err: Prisma.PrismaClientKnownRequestError): Set<string> {
   const target = err.meta?.target;
   return new Set(Array.isArray(target) ? target.map(String) : [String(target)]);
-}
-
-/** One detail per issue, field as a dotted path; each unknown key is named (API-SPECIFICATION 2.1). */
-export function zodIssueDetails(err: ZodError): ErrorDetail[] {
-  return err.issues.flatMap((issue) => {
-    if (issue.code === 'unrecognized_keys') {
-      return issue.keys.map((key) => ({
-        field: [...issue.path, key].join('.'),
-        message: 'Unrecognized key.',
-      }));
-    }
-    return [{ field: issue.path.join('.'), message: issue.message }];
-  });
 }
