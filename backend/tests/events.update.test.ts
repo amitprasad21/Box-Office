@@ -1,0 +1,121 @@
+import type { Event } from '@prisma/client';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { prisma } from '../src/db/prisma.js';
+import { EVENT_KEYS, type EventBody } from './helpers/events.js';
+import { detailFields, expectError } from './helpers/expectError.js';
+import { authHeader, createAdmin, createUpcomingEvent, createUser } from './helpers/factories.js';
+
+const DAY_MS = 24 * 3_600_000;
+
+/** A full PUT body for `event` with overrides (full replacement, DEC-058). */
+function updateBody(event: Event, overrides: Record<string, unknown> = {}) {
+  return {
+    code: event.code,
+    name: event.name,
+    venue: event.venue,
+    category: event.category,
+    startsAt: event.startsAt.toISOString(),
+    ticketPriceCents: event.ticketPriceCents,
+    ...overrides,
+  };
+}
+
+async function putAsAdmin(id: string, body: object) {
+  const admin = await createAdmin();
+  return request(createApp()).put(`/api/events/${id}`).set(authHeader(admin)).send(body);
+}
+
+describe('PUT /api/events/:id: happy path (REQ-09)', () => {
+  it('replaces every detail field and leaves the seat counts alone', async () => {
+    const event = await createUpcomingEvent({ capacity: 10, seatsAvailable: 8 });
+    const startsAt = new Date(event.startsAt.getTime() + DAY_MS).toISOString();
+    const body = {
+      code: 'NEW-CODE',
+      name: '  New name ',
+      venue: 'New venue',
+      category: 'SPORTS',
+      startsAt,
+      ticketPriceCents: 179_900,
+      description: 'Extended line-up.',
+      imageUrl: 'https://images.example.com/b.jpg',
+    };
+
+    const res = await putAsAdmin(event.id, body);
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const updated = res.body as EventBody;
+    expect(Object.keys(updated).sort()).toEqual(EVENT_KEYS);
+    expect(updated).toMatchObject({
+      id: event.id,
+      code: 'NEW-CODE',
+      name: 'New name',
+      venue: 'New venue',
+      category: 'SPORTS',
+      startsAt,
+      ticketPriceCents: 179_900,
+      description: 'Extended line-up.',
+      imageUrl: 'https://images.example.com/b.jpg',
+      capacity: 10,
+      seatsAvailable: 8,
+    });
+    expect(new Date(updated.updatedAt).getTime()).toBeGreaterThan(event.updatedAt.getTime());
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(row).toMatchObject({ name: 'New name', capacity: 10, seatsAvailable: 8 });
+  });
+
+  it('normalises the code and does not conflict with its own code', async () => {
+    const event = await createUpcomingEvent({ code: 'ROCK-01' });
+    const res = await putAsAdmin(event.id, updateBody(event, { code: ' rock-01 ' }));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((res.body as EventBody).code).toBe('ROCK-01');
+  });
+
+  it('clears an omitted or null description and imageUrl', async () => {
+    const event = await createUpcomingEvent({
+      description: 'Old',
+      imageUrl: 'https://images.example.com/old.jpg',
+    });
+    const omitted = await putAsAdmin(event.id, updateBody(event));
+    expect(omitted.status).toBe(200);
+    expect(omitted.body).toMatchObject({ description: null, imageUrl: null });
+
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { description: 'Again', imageUrl: 'https://images.example.com/again.jpg' },
+    });
+    const nulled = await putAsAdmin(
+      event.id,
+      updateBody(event, { description: null, imageUrl: null }),
+    );
+    expect(nulled.status).toBe(200);
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(row).toMatchObject({ description: null, imageUrl: null });
+  });
+});
+
+describe('PUT /api/events/:id: access and id (AC-ADM-01, BR-28)', () => {
+  it('returns 401 without a token', async () => {
+    const event = await createUpcomingEvent();
+    const res = await request(createApp()).put(`/api/events/${event.id}`).send(updateBody(event));
+    expectError(res, 401, 'UNAUTHENTICATED');
+  });
+
+  it('returns 403 for a USER, even with an invalid body', async () => {
+    const event = await createUpcomingEvent();
+    const user = await createUser();
+    const res = await request(createApp())
+      .put(`/api/events/${event.id}`)
+      .set(authHeader(user))
+      .send({});
+    expectError(res, 403, 'FORBIDDEN');
+  });
+
+  it('returns 400 on id for a malformed UUID', async () => {
+    const event = await createUpcomingEvent();
+    const res = await putAsAdmin('abc', updateBody(event));
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toContain('id');
+  });
+});
