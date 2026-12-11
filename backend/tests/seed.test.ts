@@ -2,6 +2,8 @@ import bcrypt from 'bcryptjs';
 import { describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/db/prisma.js';
 import { runSeed } from '../prisma/seed.js';
+import { dbNow } from './helpers/db.js';
+import { expectInventoryInvariant } from './helpers/invariant.js';
 
 const ADMIN_PASSWORD = 'Seed-Admin-Pass-1';
 const credentials = { ADMIN_EMAIL: '  Admin@BoxOffice.Test ', ADMIN_PASSWORD };
@@ -76,5 +78,77 @@ describe('runSeed: admin credentials (DEC-031)', () => {
     } finally {
       consoleSpies.forEach((spy) => spy.mockRestore());
     }
+  });
+});
+
+describe('runSeed: demo events (REQ-18, REQ-20)', () => {
+  const CATEGORIES = ['CONCERT', 'CONFERENCE', 'SPORTS', 'THEATRE', 'COMEDY', 'OTHER'];
+
+  async function upcoming() {
+    const now = await dbNow();
+    return prisma.event.findMany({ where: { startsAt: { gt: now }, deletedAt: null } });
+  }
+
+  it('creates about 8 bookable upcoming events across all six categories', async () => {
+    await runSeed(prisma, credentials, silent);
+    const bookable = (await upcoming()).filter((e) => e.seatsAvailable > 0);
+    expect(bookable.length).toBeGreaterThanOrEqual(7);
+    expect(bookable.length).toBeLessThanOrEqual(10);
+    expect(new Set(bookable.map((e) => e.category))).toEqual(new Set(CATEGORIES));
+    expect(bookable.some((e) => e.ticketPriceCents === 0)).toBe(true);
+    expect(bookable.some((e) => e.imageUrl !== null)).toBe(true);
+    expect(bookable.some((e) => e.imageUrl === null)).toBe(true);
+    expect(bookable.some((e) => e.description !== null)).toBe(true);
+    expect(bookable.some((e) => e.description === null)).toBe(true);
+    for (const event of bookable) {
+      expect(event.code).toMatch(/^[A-Z0-9-]{3,20}$/);
+      expect(event.seatsAvailable).toBe(event.capacity);
+    }
+  });
+
+  it('creates one sold-out upcoming event held by real CONFIRMED admin bookings', async () => {
+    const { admin } = await runSeed(prisma, credentials, silent);
+    const soldOut = (await upcoming()).filter((e) => e.seatsAvailable === 0);
+    expect(soldOut).toHaveLength(1);
+    const [event] = soldOut;
+    const bookings = await prisma.booking.findMany({ where: { eventId: event?.id } });
+    expect(bookings.length).toBeGreaterThan(0);
+    for (const booking of bookings) {
+      expect(booking.userId).toBe(admin.id);
+      expect(booking.status).toBe('CONFIRMED');
+      expect(booking.unitPriceCents).toBe(event?.ticketPriceCents);
+      expect(booking.totalPriceCents).toBe(BigInt(booking.unitPriceCents * booking.tickets));
+    }
+    await expectInventoryInvariant(event?.id ?? '');
+  });
+
+  it('creates one past event', async () => {
+    await runSeed(prisma, credentials, silent);
+    const now = await dbNow();
+    expect(await prisma.event.count({ where: { startsAt: { lte: now } } })).toBe(1);
+  });
+
+  it('is idempotent: one admin, the same events, seat counts not reset', async () => {
+    await runSeed(prisma, credentials, silent);
+    const first = await prisma.event.findMany({ orderBy: { code: 'asc' } });
+    const bookingsBefore = await prisma.booking.count();
+
+    // Simulate activity between runs: a seat is taken on a demo event.
+    const target = first.find((e) => e.seatsAvailable > 1);
+    await prisma.event.update({
+      where: { id: target?.id },
+      data: { seatsAvailable: { decrement: 1 } },
+    });
+
+    await runSeed(prisma, credentials, silent);
+    const second = await prisma.event.findMany({ orderBy: { code: 'asc' } });
+
+    expect(await prisma.user.count({ where: { role: 'ADMIN' } })).toBe(1);
+    expect(await prisma.user.count()).toBe(1);
+    expect(second.map((e) => e.id)).toEqual(first.map((e) => e.id));
+    expect(second.find((e) => e.id === target?.id)?.seatsAvailable).toBe(
+      (target?.seatsAvailable ?? 0) - 1,
+    );
+    expect(await prisma.booking.count()).toBe(bookingsBefore);
   });
 });
