@@ -11,6 +11,7 @@ import {
   createUpcomingEvent,
   createUser,
   insertDeletedEvent,
+  insertStartedEvent,
 } from './helpers/factories.js';
 import { expectInventoryInvariant } from './helpers/invariant.js';
 
@@ -247,6 +248,22 @@ describe('POST /api/events/:id/book: failure diagnosis (BR-02, BR-03)', () => {
     expectError(await book(other, event.id, { tickets: 1 }), 409, 'INSUFFICIENT_SEATS');
     expect(await seatsOf(event)).toBe(0);
     expect(await prisma.booking.count()).toBe(1);
+  });
+
+  it('TC-API-BOOK-07: a started event → 409 EVENT_STARTED (BR-03)', async () => {
+    const user = await createUser();
+    const event = await insertStartedEvent({ capacity: 5 });
+
+    expectError(await book(user, event.id, { tickets: 1 }), 409, 'EVENT_STARTED');
+    await expectNothingBooked(event, 5);
+  });
+
+  it('TC-API-BOOK-08: started and short of seats → EVENT_STARTED wins', async () => {
+    const user = await createUser();
+    const event = await insertStartedEvent({ capacity: 5, seatsAvailable: 0 });
+
+    expectError(await book(user, event.id, { tickets: 1 }), 409, 'EVENT_STARTED');
+    await expectNothingBooked(event, 0);
   });
 
   it('TC-API-BOOK-09: an unknown event → 404', async () => {
