@@ -295,3 +295,19 @@ describe('bookTickets: rollback after the decrement (BR-02, DEC-008)', () => {
     await expectInventoryInvariant(event.id);
   });
 });
+
+describe('POST /api/events/:id/book: BIGINT total (BR-04, DEC-055)', () => {
+  it('TC-API-BOOK-13: the total at maximum price and capacity does not overflow', async () => {
+    const user = await createUser();
+    const event = await createUpcomingEvent({ capacity: 100_000, ticketPriceCents: 10_000_000 });
+
+    const res = await book(user, event.id, { tickets: 100_000 });
+
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const body = res.body as BookingBody;
+    expect(body.totalPriceCents).toBe(1_000_000_000_000);
+    expect(typeof body.totalPriceCents).toBe('number');
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: body.id } });
+    expect(row.totalPriceCents).toBe(1_000_000_000_000n);
+  });
+});
