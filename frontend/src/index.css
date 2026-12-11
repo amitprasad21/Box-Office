@@ -371,7 +371,8 @@
 }
 
 /* M7: error shake (12-error-state-shake, auto-revert disabled) */
-.t-input.is-shaking {
+.t-input.is-shaking,
+.t-shake.is-shaking {
   animation: t-shake calc(2 * var(--shake-dur-a) + 2 * var(--shake-dur-b)) var(--shake-ease);
 }
 @keyframes t-shake {
@@ -422,6 +423,7 @@
   }
   .reveal-enter,
   .t-input.is-shaking,
+  .t-shake.is-shaking,
   .t-error-msg {
     animation: none;
   }
