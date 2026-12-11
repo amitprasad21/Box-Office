@@ -28,7 +28,8 @@ const codeSchema = z
 const optionalText = (schema: z.ZodType<string>) =>
   schema.nullish().transform((value) => value ?? null);
 
-export const createEventBodySchema = z.strictObject({
+/** Detail fields shared by create and update (PUT never accepts seat fields, DEC-013). */
+const eventDetailsShape = {
   code: codeSchema,
   name: trimmedString(1, 120),
   venue: trimmedString(1, 120),
@@ -40,10 +41,6 @@ export const createEventBodySchema = z.strictObject({
     .int({ error: 'Must be a whole number of paise.' })
     .min(0, { error: `Must be between 0 and ${MAX_PRICE_CENTS}.` })
     .max(MAX_PRICE_CENTS, { error: `Must be between 0 and ${MAX_PRICE_CENTS}.` }),
-  capacity: z
-    .int({ error: 'Must be a whole number.' })
-    .min(1, { error: `Must be between 1 and ${MAX_CAPACITY}.` })
-    .max(MAX_CAPACITY, { error: `Must be between 1 and ${MAX_CAPACITY}.` }),
   description: optionalText(
     z.string().trim().max(2000, { error: 'Must be at most 2000 characters.' }),
   ),
@@ -54,6 +51,14 @@ export const createEventBodySchema = z.strictObject({
       .max(2048, { error: 'Must be at most 2048 characters.' })
       .refine(isHttpUrl, { error: 'Must be an http or https URL.' }),
   ),
+};
+
+export const createEventBodySchema = z.strictObject({
+  ...eventDetailsShape,
+  capacity: z
+    .int({ error: 'Must be a whole number.' })
+    .min(1, { error: `Must be between 1 and ${MAX_CAPACITY}.` })
+    .max(MAX_CAPACITY, { error: `Must be between 1 and ${MAX_CAPACITY}.` }),
 });
 
 export type CreateEventInput = z.infer<typeof createEventBodySchema>;
