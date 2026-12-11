@@ -173,3 +173,25 @@ describe('GET /api/events/search: strict query (DEC-058, DEC-063)', () => {
     expect((res.body as EventPage).items).toEqual([]);
   });
 });
+
+describe('GET /api/events/search: % and _ match literally (DEC-058, Risk R2)', () => {
+  it('name=50% matches only names containing "50%"', async () => {
+    await createUpcomingEvent({ name: '50% Off Comedy' });
+    await createUpcomingEvent({ name: '500 Club Night' });
+    expect(await searchNames('?name=50%25')).toEqual(['50% Off Comedy']);
+  });
+
+  it('name=A_B matches "A_B Show" but not "AXB Show" or "abc"', async () => {
+    await createUpcomingEvent({ name: 'A_B Show' });
+    await createUpcomingEvent({ name: 'AXB Show' });
+    await createUpcomingEvent({ name: 'abc' });
+    expect(await searchNames('?name=A_B')).toEqual(['A_B Show']);
+    expect(await searchNames('?name=a_c')).toEqual([]);
+  });
+
+  it('a backslash is literal too', async () => {
+    await createUpcomingEvent({ venue: 'Hall \\ East', name: 'slash' });
+    await createUpcomingEvent({ venue: 'Hall East', name: 'plain' });
+    expect(await searchNames(`?venue=${encodeURIComponent('l \\ E')}`)).toEqual(['slash']);
+  });
+});
