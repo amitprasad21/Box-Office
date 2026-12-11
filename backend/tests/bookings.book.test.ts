@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import type { Event, User } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
+import { detailFields, expectError } from './helpers/expectError.js';
 import { authHeader, createAdmin, createUpcomingEvent, createUser } from './helpers/factories.js';
 import { expectInventoryInvariant } from './helpers/invariant.js';
 
@@ -121,5 +123,89 @@ describe('POST /api/events/:id/book: happy path (REQ-11, BR-04)', () => {
     const res = await book(user, event.id, { tickets: 2 }).expect(201);
 
     expect((res.body as BookingBody).totalPriceCents).toBe(0);
+  });
+});
+
+describe('POST /api/events/:id/book: validation (BR-02, BR-28)', () => {
+  it.each([
+    ['0', { tickets: 0 }],
+    ['-1', { tickets: -1 }],
+    ['1.5', { tickets: 1.5 }],
+    ['the string "2"', { tickets: '2' }],
+    ['null', { tickets: null }],
+    ['true', { tickets: true }],
+    ['missing', {}],
+    ['100001 (above the schema maximum)', { tickets: 100_001 }],
+    ['2147483648 (above INT4)', { tickets: 2_147_483_648 }],
+  ])(
+    'TC-API-BOOK-02/16: tickets %s → 400 [tickets], seats and bookings unchanged',
+    async (_label, body) => {
+      const user = await createUser();
+      const event = await createUpcomingEvent({ capacity: 5 });
+
+      const res = await book(user, event.id, body);
+
+      expectError(res, 400, 'VALIDATION_ERROR');
+      expect(detailFields(res)).toEqual(['tickets']);
+      expect(await seatsOf(event)).toBe(5);
+      expect(await prisma.booking.count()).toBe(0);
+    },
+  );
+
+  it('TC-API-BOOK-03: an extra key is rejected and named', async () => {
+    const user = await createUser();
+    const other = await createUser();
+    const event = await createUpcomingEvent({ capacity: 5 });
+
+    const res = await book(user, event.id, { tickets: 1, userId: other.id });
+
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toContain('userId');
+    expect(await seatsOf(event)).toBe(5);
+    expect(await prisma.booking.count()).toBe(0);
+  });
+
+  it('a malformed event id → 400 [id]', async () => {
+    const user = await createUser();
+
+    const res = await book(user, 'abc', { tickets: 1 });
+
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(detailFields(res)).toEqual(['id']);
+    expect(await prisma.booking.count()).toBe(0);
+  });
+
+  it('no token → 401 and seats unchanged', async () => {
+    const event = await createUpcomingEvent({ capacity: 5 });
+
+    const res = await request(createApp())
+      .post(`/api/events/${event.id}/book`)
+      .send({ tickets: 1 });
+
+    expectError(res, 401, 'UNAUTHENTICATED');
+    expect(await seatsOf(event)).toBe(5);
+    expect(await prisma.booking.count()).toBe(0);
+  });
+
+  it('TC-API-BOOK-15: check order is 401 → 400 → validation before existence', async () => {
+    const user = await createUser();
+    const app = createApp();
+
+    expectError(
+      await request(app).post(`/api/events/${randomUUID()}/book`).send({ tickets: 0 }),
+      401,
+      'UNAUTHENTICATED',
+    );
+    expectError(await book(user, 'abc', { tickets: 0 }), 400, 'VALIDATION_ERROR');
+    expectError(await book(user, randomUUID(), { tickets: 0 }), 400, 'VALIDATION_ERROR');
+  });
+
+  it('TC-API-BOOK-16: tickets 100000 is accepted by the schema', async () => {
+    const user = await createUser();
+    const event = await createUpcomingEvent({ capacity: 100_000 });
+
+    await book(user, event.id, { tickets: 100_000 }).expect(201);
+
+    expect(await seatsOf(event)).toBe(0);
   });
 });
