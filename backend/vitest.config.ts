@@ -10,7 +10,8 @@ export default defineConfig({
     environment: 'node',
     env: testEnv, // applied to every worker before modules load
     include: ['tests/**/*.test.ts'],
-    globalSetup: ['tests/helpers/globalSetup.ts'], // prisma migrate deploy, once per run
+    globalSetup: ['tests/helpers/globalSetup.ts'], // guard + migrate deploy, once per run
+    setupFiles: ['tests/helpers/setupDb.ts'], // truncate before each test
     fileParallelism: false, // test files share one database and truncate it (DEC-043)
     testTimeout: 15_000, // concurrency tests run 20 transactions
     hookTimeout: 30_000, // migrate deploy in global setup
