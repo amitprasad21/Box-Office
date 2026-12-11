@@ -199,4 +199,18 @@ describe('AdminEventsPage dialogs (RESPONSIVE §4.6)', () => {
     fireEvent(dialog, new Event('cancel', { cancelable: true }));
     await waitFor(() => expect(edit).toHaveFocus());
   });
+
+  it('opens Add seats for the row and returns focus to it on Cancel', async () => {
+    stubFetch({ status: 200, body: eventPage([arijit, derby]) });
+    renderPage();
+    const user = userEvent.setup();
+
+    const addSeats = await screen.findByRole('button', { name: 'Add seats Derby Final' });
+    await user.click(addSeats);
+    const dialog = screen.getByRole('dialog', { name: 'Add seats' });
+    expect(within(dialog).getByText('Derby Final · DRB-FINAL')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(addSeats).toHaveFocus());
+  });
 });
