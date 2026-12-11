@@ -205,3 +205,50 @@ describe('POST /api/bookings/:id/cancel: check order and ownership (DEC-059)', (
     await expectUnchanged(booking.id, event, 9);
   });
 });
+
+describe('POST /api/bookings/:id/cancel: already cancelled (BR-05)', () => {
+  it('TC-API-CAN-04: cancelling twice → 409 ALREADY_CANCELLED; seats and cancelledAt keep the first values', async () => {
+    const alice = await createUser();
+    const event = await createUpcomingEvent({ capacity: 5 });
+    const booking = await book(alice, event, 2);
+    const first = await cancel(alice, booking.id).expect(200);
+
+    expectError(await cancel(alice, booking.id), 409, 'ALREADY_CANCELLED');
+
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(row.status).toBe('CANCELLED');
+    expect(row.cancelledAt?.toISOString()).toBe(bookingOf(first).cancelledAt);
+    expect(await seatsOf(event)).toBe(5);
+    await expectInventoryInvariant(event.id);
+  });
+
+  it('TC-API-CAN-10: cancelled and then started → ALREADY_CANCELLED', async () => {
+    const alice = await createUser();
+    const event = await createUpcomingEvent({ capacity: 5 });
+    const booking = await book(alice, event, 2);
+    await cancel(alice, booking.id).expect(200);
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { startsAt: new Date(Date.now() - 1000) },
+    });
+
+    expectError(await cancel(alice, booking.id), 409, 'ALREADY_CANCELLED');
+    expect(await seatsOf(event)).toBe(5);
+  });
+
+  it('TC-API-CAN-08: a booking cancelled by deleting its upcoming event → ALREADY_CANCELLED', async () => {
+    const alice = await createUser();
+    const event = await createUpcomingEvent({ capacity: 5 });
+    const booking = await book(alice, event, 2);
+    // What DELETE /api/events/:id does to an upcoming event, applied through Prisma (BR-13).
+    const now = new Date();
+    await prisma.event.update({ where: { id: event.id }, data: { deletedAt: now } });
+    await prisma.booking.update({
+      where: { id: booking.id },
+      data: { status: 'CANCELLED', cancelledAt: now },
+    });
+
+    expectError(await cancel(alice, booking.id), 409, 'ALREADY_CANCELLED');
+    expect(await seatsOf(event)).toBe(3);
+  });
+});
