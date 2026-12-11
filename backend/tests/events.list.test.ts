@@ -57,6 +57,22 @@ describe('GET /api/events: pagination (BR-26, DEC-024, DEC-058)', () => {
     for (let i = 1; i <= 13; i++) await createUpcomingEvent({ startsAt: await hoursFromNow(i) });
   }
 
+  it('breaks startsAt ties by id so pages never repeat or skip an event', async () => {
+    const startsAt = await hoursFromNow(2);
+    const created = [];
+    for (let i = 0; i < 13; i++) created.push(await createUpcomingEvent({ startsAt }));
+    const user = await createUser();
+    const app = createApp();
+    const idsOf = async (query: string) =>
+      (
+        (await request(app).get(`/api/events${query}`).set(authHeader(user))).body as EventPage
+      ).items.map((item) => item.id);
+
+    const paged = [...(await idsOf('')), ...(await idsOf('?page=2'))];
+
+    expect(paged).toEqual(created.map((event) => event.id).sort());
+  });
+
   it('pages with the defaults, page=2 and a page beyond the end', async () => {
     await thirteenEvents();
     const user = await createUser();
