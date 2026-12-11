@@ -38,9 +38,10 @@ export async function bookTickets(userId: string, eventId: string, tickets: numb
     if (count === 0) {
       const event = await tx.event.findUnique({
         where: { id: eventId },
-        select: { deletedAt: true },
+        select: { deletedAt: true, startsAt: true },
       });
       if (!event || event.deletedAt) throw notFound('Event not found.');
+      if (event.startsAt <= now) throw conflict('EVENT_STARTED', 'This event has already started.');
       throw conflict('INSUFFICIENT_SEATS', 'Not enough seats available.');
     }
 
