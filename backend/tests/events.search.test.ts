@@ -1,0 +1,32 @@
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { dbNow } from './helpers/db.js';
+import type { EventPage } from './helpers/events.js';
+import { authHeader, createUpcomingEvent, createUser } from './helpers/factories.js';
+
+const HOUR_MS = 3_600_000;
+
+async function hoursFromNow(hours: number): Promise<Date> {
+  return new Date((await dbNow()).getTime() + hours * HOUR_MS);
+}
+
+async function search(query: string) {
+  const user = await createUser();
+  return request(createApp()).get(`/api/events/search${query}`).set(authHeader(user));
+}
+
+async function searchNames(query: string): Promise<string[]> {
+  const res = await search(query);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return (res.body as EventPage).items.map((event) => event.name).sort();
+}
+
+describe('GET /api/events/search: name (REQ-08, BR-15)', () => {
+  it('matches a partial name case-insensitively', async () => {
+    await createUpcomingEvent({ name: 'ROCK Night' });
+    await createUpcomingEvent({ name: 'Hard Rock Live' });
+    await createUpcomingEvent({ name: 'Jazz Evening' });
+    expect(await searchNames('?name=rock')).toEqual(['Hard Rock Live', 'ROCK Night']);
+  });
+});
