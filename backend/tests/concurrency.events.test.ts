@@ -60,3 +60,28 @@ describe('concurrency: add seats racing bookings (BR-10, BR-12, DEC-012)', () =>
     }
   }, 60_000);
 });
+
+describe('concurrency: delete racing bookings (BR-13, DEC-056)', () => {
+  it('TC-CONC-EVT-01: a DELETE racing ten bookings leaves no confirmed bookings', async () => {
+    for (let i = 0; i < ITERATIONS; i++) {
+      const admin = await createAdmin();
+      const users = await createUsers(10);
+      const event = await createUpcomingEvent({ capacity: 20 });
+      const app = createApp();
+
+      const [deleteOutcome, ...bookOutcomes] = (
+        await Promise.all([
+          request(app).delete(`/api/events/${event.id}`).set(authHeader(admin)),
+          ...users.map((user) => bookOne(app, user, event.id)),
+        ])
+      ).map(outcome);
+
+      expect(deleteOutcome).toBe('204');
+      for (const value of bookOutcomes) expect(['201', '404 NOT_FOUND']).toContain(value);
+      expect(
+        await prisma.booking.count({ where: { eventId: event.id, status: 'CONFIRMED' } }),
+      ).toBe(0);
+      await expectInventoryInvariant(event.id);
+    }
+  }, 60_000);
+});
