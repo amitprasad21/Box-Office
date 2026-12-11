@@ -181,5 +181,11 @@ export async function deleteEvent(id: string): Promise<void> {
       data: { deletedAt: now },
     });
     if (count === 0) throw eventNotFound();
+    // A new statement after the lock: it sees every booking committed before it (DEC-056).
+    // Seats are not restored: the event is gone (DEC-014).
+    await tx.booking.updateMany({
+      where: { eventId: id, status: 'CONFIRMED' },
+      data: { status: 'CANCELLED', cancelledAt: now },
+    });
   });
 }
