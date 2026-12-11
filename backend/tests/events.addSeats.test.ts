@@ -5,7 +5,14 @@ import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
 import { EVENT_KEYS, type EventBody } from './helpers/events.js';
 import { detailFields, expectError } from './helpers/expectError.js';
-import { authHeader, createAdmin, createUpcomingEvent, createUser } from './helpers/factories.js';
+import {
+  authHeader,
+  createAdmin,
+  createUpcomingEvent,
+  createUser,
+  insertDeletedEvent,
+  insertStartedEvent,
+} from './helpers/factories.js';
 
 async function addSeatsAsAdmin(id: string, body: unknown) {
   const admin = await createAdmin();
@@ -81,5 +88,23 @@ describe('POST /api/events/:id/add-seats: validation and access (AC-ADM-01, AC-A
       .post(`/api/events/${randomUUID()}/add-seats`)
       .send({ seats: 1 });
     expectError(res, 401, 'UNAUTHENTICATED');
+  });
+});
+
+describe('POST /api/events/:id/add-seats: existence and started (BR-07, BR-13)', () => {
+  it('returns 404 for an unknown UUID', async () => {
+    expectError(await addSeatsAsAdmin(randomUUID(), { seats: 5 }), 404, 'NOT_FOUND');
+  });
+
+  it('returns 404 for a soft-deleted event and leaves it unchanged', async () => {
+    const deleted = await insertDeletedEvent();
+    expectError(await addSeatsAsAdmin(deleted.id, { seats: 5 }), 404, 'NOT_FOUND');
+    expect(await prisma.event.findUniqueOrThrow({ where: { id: deleted.id } })).toEqual(deleted);
+  });
+
+  it('returns 409 EVENT_STARTED for a started event and leaves it unchanged', async () => {
+    const started = await insertStartedEvent();
+    expectError(await addSeatsAsAdmin(started.id, { seats: 5 }), 409, 'EVENT_STARTED');
+    expect(await prisma.event.findUniqueOrThrow({ where: { id: started.id } })).toEqual(started);
   });
 });
