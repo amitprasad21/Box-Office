@@ -1,0 +1,85 @@
+# Lint, type-check, test and audit on every push and pull request to main (DEC-067).
+# E2E stays local: Playwright browsers are not installed in CI.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres # throwaway CI-only value
+          POSTGRES_DB: event_booking_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d event_booking_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # Throwaway test values; no real secrets in CI.
+      CI_DB_CREDENTIALS: postgres:postgres
+      CI_JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-0123
+      CI_ADMIN_EMAIL: admin@boxoffice.test
+      CI_ADMIN_PASSWORD: ci-only-admin-password
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Write .env.test from the committed template
+        run: |
+          sed \
+            -e "s#<db-user>:<db-password>#${CI_DB_CREDENTIALS}#" \
+            -e "s#<test-only-random-string-of-at-least-32-characters>#${CI_JWT_SECRET}#" \
+            -e "s#<e2e-admin-email>#${CI_ADMIN_EMAIL}#" \
+            -e "s#<e2e-admin-password>#${CI_ADMIN_PASSWORD}#" \
+            .env.test.example > .env.test
+          if grep -v '^#' .env.test | grep -q '<'; then
+            echo "Unreplaced placeholder in .env.test" >&2
+            exit 1
+          fi
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Apply migrations to the test database
+        run: |
+          DATABASE_URL="$(grep '^DATABASE_URL=' .env.test | cut -d= -f2-)" npx prisma migrate deploy
+
+      - name: Test
+        run: npm test
+
+      - name: Audit dependencies (SEC-16)
+        run: npm audit --audit-level=high
