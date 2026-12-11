@@ -181,6 +181,12 @@ export async function deleteEvent(id: string): Promise<void> {
       data: { deletedAt: now },
     });
     if (count === 0) throw eventNotFound();
+    // Started events keep their bookings as history (DEC-057).
+    const { startsAt } = await tx.event.findUniqueOrThrow({
+      where: { id },
+      select: { startsAt: true },
+    });
+    if (startsAt <= now) return;
     // A new statement after the lock: it sees every booking committed before it (DEC-056).
     // Seats are not restored: the event is gone (DEC-014).
     await tx.booking.updateMany({
