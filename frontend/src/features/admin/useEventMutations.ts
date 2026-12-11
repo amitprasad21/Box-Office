@@ -27,6 +27,7 @@ export interface UpdateEventBody {
 }
 
 const EVENTS: readonly unknown[] = ['events'];
+const MY_BOOKINGS: readonly unknown[] = ['bookings', 'me'];
 
 const eventPath = (id: string) => `/events/${encodeURIComponent(id)}`;
 
@@ -63,6 +64,22 @@ export function useAddSeats(eventId: string) {
     onSuccess: () => void invalidate(queryClient, [EVENTS]),
     onError: (error) => {
       if (isStale(error)) void invalidate(queryClient, [EVENTS]);
+    },
+  });
+}
+
+/**
+ * DELETE /api/events/:id (soft delete). Invalidates ['events'] and ['bookings','me'] because
+ * an upcoming event's confirmed bookings, possibly the admin's own, are cancelled (DEC-061).
+ * Success waits for the refetch, so the row is gone before the dialog closes.
+ */
+export function useDeleteEvent(eventId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiRequest<void>(eventPath(eventId), { method: 'DELETE' }),
+    onSuccess: () => invalidate(queryClient, [EVENTS, MY_BOOKINGS]),
+    onError: (error) => {
+      if (isStale(error)) void invalidate(queryClient, [EVENTS, MY_BOOKINGS]);
     },
   });
 }

@@ -7,6 +7,7 @@ import { ErrorState } from '../../components/ErrorState';
 import type { Event } from '../../lib/api';
 import { AddSeatsDialog } from './AddSeatsDialog';
 import { AdminEventTable, rowHeaderId } from './AdminEventTable';
+import { DeleteEventDialog } from './DeleteEventDialog';
 import { EventFormDialog } from './EventFormDialog';
 import { useAdminEvents } from './useAdminEvents';
 
@@ -99,7 +100,7 @@ export function AdminEventsPage() {
           events={events}
           onEdit={(event) => openDialog({ kind: 'edit', event })}
           onAddSeats={(event) => openDialog({ kind: 'addSeats', event })}
-          onDelete={() => {}}
+          onDelete={(event) => openDialog({ kind: 'delete', event })}
         />
         <div className="mt-8 flex flex-col items-center gap-3">
           {query.isFetchNextPageError && (
@@ -198,6 +199,15 @@ export function AdminEventsPage() {
       )}
       {dialog?.target.kind === 'addSeats' && (
         <AddSeatsDialog
+          key={dialog.session}
+          event={dialog.target.event}
+          open={dialog.open}
+          onClose={closeDialog}
+          returnFocusRef={headingRef}
+        />
+      )}
+      {dialog?.target.kind === 'delete' && (
+        <DeleteEventDialog
           key={dialog.session}
           event={dialog.target.event}
           open={dialog.open}
