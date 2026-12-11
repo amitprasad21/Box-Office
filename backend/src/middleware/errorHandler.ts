@@ -19,5 +19,16 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 
 function toAppError(err: unknown): AppError {
   if (err instanceof AppError) return err;
+  if (bodyParserType(err) === 'entity.parse.failed') {
+    return new AppError('VALIDATION_ERROR', 'Request body is not valid JSON.', [
+      { field: 'body', message: 'Malformed JSON.' },
+    ]);
+  }
   return new AppError('INTERNAL_ERROR', 'Something went wrong. Please try again later.');
+}
+
+/** express.json marks its errors with a `type` string. */
+function bodyParserType(err: unknown): string | undefined {
+  if (typeof err !== 'object' || err === null || !('type' in err)) return undefined;
+  return typeof err.type === 'string' ? err.type : undefined;
 }

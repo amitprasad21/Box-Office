@@ -11,6 +11,8 @@ export interface AppOptions {
 export function createApp(_options: AppOptions = {}): Express {
   const app = express();
 
+  app.use(express.json({ limit: '100kb' })); // 3. malformed or oversized → 400 (DEC-058)
+
   // Public liveness and database readiness check; never rate-limited (DEC-026).
   // A failed query is reported as 503 with its own body, not the error envelope (DEC-058).
   app.get('/api/health', async (_req, res) => {
