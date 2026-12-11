@@ -58,7 +58,7 @@ function TestForm({
       <Input label="Email" type="email" required {...field('email')} />
       <Input label="Password" type="password" required minLength={8} {...field('password')} />
       <Input label="Seats" type="number" min={1} {...field('seats')} />
-      <Input label="Code" pattern="[A-Z0-9-]{3,20}" {...field('code')} />
+      <Input label="Code" pattern="[A-Z0-9\-]{3,20}" {...field('code')} />
       <button type="submit">Save</button>
     </form>
   );
