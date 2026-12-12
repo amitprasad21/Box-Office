@@ -248,15 +248,22 @@ steps are in [DEPLOYMENT-GUIDE.md §11](docs/06-delivery/DEPLOYMENT-GUIDE.md#11-
 
 ### Reflection on how AI affected my workflow
 
-<!-- owner: review and rewrite in your own words before submitting -->
-Observations from the git history and the docs. The documentation and decision log were written
-and approved before any code, so the parallel tracks built against one agreed API contract.
-Reviews and checks still caught real mistakes in AI-written code: a customer could see past
-events by repeating `includePast=true` in the query string (now `403`, commit
-`385e2f4`); event pages with equal start times could repeat or skip rows (paging now breaks ties
-by id, `b29328e`); request logs recorded the full query string (`08f35b9`); authenticating the
-whole events router turned unknown routes into `401` instead of `404` (`d581000`); the display
-and mono fonts have no `₹` glyph, so a fallback font was added after a browser check (`0af8d6e`);
-and tabular figures put visible gaps before the commas in dates (`0eef1af`). Each was caught by a
-review, a test or a check in the running app, and each fix landed with its own commit. The E2E
-suite showed one unexplained book-and-cancel failure in about 20 runs during the polish work.
+The biggest benefit of AI on this project was speed with structure. I did not start with code: I
+worked through the product, data model, API, security and design decisions with the assistant one
+phase at a time, read the trade-offs it laid out, and approved each decision before anything was
+built. Most of the time I accepted its recommendation, but some calls were mine: running several
+agents in parallel while still keeping strict test-first development, and skipping deployment to
+focus on a solid local build. Having the decisions written down meant the parallel tracks all
+built against the same API contract.
+
+AI was not always right, which is why the reviews and tests mattered. A customer could see past
+events by repeating `includePast=true` in the query string (now `403`, commit `385e2f4`); events
+with the same start time could repeat or go missing between pages (fixed by sorting ties by id,
+`b29328e`); and the request logs recorded full search text (`08f35b9`). Each one was caught by a
+review, a test or a check in the running app, and fixed in its own commit.
+
+Next time I would spend more time reviewing the code myself as each phase lands instead of mostly
+at the end, and keep the git history linear instead of merging parallel branches.
+
+_This reflection was drafted with Claude from what happened in the session, then reviewed and
+approved by me._
