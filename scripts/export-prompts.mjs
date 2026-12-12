@@ -51,6 +51,8 @@ function buildRules() {
     rest.join('/'), // Users/HP
   ];
   for (const s of spellings) rules.push([new RegExp(literal(s), 'gi'), '[HOME]']);
+  // Same path with any run of slashes or backslashes (escaped JSON inside tool output).
+  rules.push([new RegExp(rest.map(literal).join('[\\\\/]+'), 'gi'), '[HOME]']);
 
   // Local secret values (the agents used throwaway local values, but they are still credentials).
   rules.push([
